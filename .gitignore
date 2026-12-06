@@ -1,0 +1,14 @@
+# Secrets & local CLI overrides
+.env
+.claude/settings.local.json
+.claude/CLAUDE.local.md
+
+# Local asset jobs & generated sheets (keep folder structure only)
+jobs/*
+!jobs/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
