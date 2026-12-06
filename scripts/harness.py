@@ -93,7 +93,7 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
         else:
             used = generator.locked_delta_prompt(verdict["failed_deltas"])
             generator.generate_surgical_edit(client, prev, refs, verdict["failed_deltas"], ratio, out)
-        verdict = critic.run_vision_critic(client, pipeline, spec, refs, out, PROMPTS)
+        verdict = critic.run_vision_critic(client, pipeline, spec, refs, out, PROMPTS, cfg)
         log.append({"attempt": n, "prompt_or_delta": used, "verdict": verdict, "image": str(out)})
         (job / "audit_log.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
         print(f"attempt {n}: {verdict['severity']} ({sum(r['status'] == 'FAIL' for r in verdict['results'])} failed)")

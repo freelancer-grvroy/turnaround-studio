@@ -45,12 +45,15 @@ def finalize(verdict: dict, rules: list[dict]) -> dict:
 
 def run_vision_critic(client, pipeline: str, reference_spec: dict,
                       ref_images: list[tuple[str, types.Part]], candidate_path: Path,
-                      prompts_dir: Path) -> dict:
+                      prompts_dir: Path, job_config: dict | None = None) -> dict:
     rules = load_json(Path(prompts_dir) / "critic_checklists.json")[pipeline.upper()]
     contents = [
         "You are a strict visual QA critic. Judge the CANDIDATE image against each rule below and the reference_spec. "
         "For every rule return status PASS or FAIL (note: concise reason if FAIL). Put specific, actionable "
         "fix instructions for failures in failed_deltas. Judge only what is visible.",
+        "Requested job settings (the camera angle/perspective here is binding; a candidate that copies the reference's "
+        "own angle instead of the requested one FAILS the camera rule unless perspective is pose_matched):\n"
+        f"{json.dumps(job_config or {}, indent=2)}",
         f"reference_spec:\n{json.dumps(reference_spec, indent=2)}",
         f"Rules:\n{json.dumps(rules, indent=2)}",
         *labeled_refs(ref_images), "CANDIDATE image:", image_part(candidate_path)]

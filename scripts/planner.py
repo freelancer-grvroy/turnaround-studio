@@ -21,6 +21,12 @@ From the reference images, job config and prompt templates, return ONE JSON obje
    job_config/reference-driven specifics; do not summarize or shorten them. Include ONLY the modules relevant to the job config. No stale boilerplate: never mention a bipod unless
    grounding == "bipod", never mention a sling unless asked, no unfilled braces. Apply job_config overrides
    (environment preset, weapon swaps, strip requests) over what the references show.
+
+POSE RULE: the reference images define identity and details only (model, finish, attachments), NOT the camera angle or
+pose. Unless job_config says perspective/grounding == "pose_matched", the assembled_prompt must explicitly re-pose the
+subject to the requested angle and state that the reference's own angle must NOT be copied. The perspective templates are
+written for long guns; for a handgun or other weapon type, adapt the anatomy wording (slide/muzzle/grip instead of
+stock/scope) while keeping the stated degrees, camera elevation and direction.
 Return JSON only."""
 
 
