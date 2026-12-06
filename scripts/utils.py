@@ -17,7 +17,7 @@ load_dotenv(ROOT / ".env")
 def model(name: str) -> str:
     """Model id from env (PLANNER_MODEL / IMAGE_MODEL / CRITIC_MODEL), defaults match .env.example."""
     defaults = {"PLANNER_MODEL": "gemini-4-neon", "IMAGE_MODEL": "gemini-3-pro-image",
-                "CRITIC_MODEL": "gemini-flash-lite"}
+                "CRITIC_MODEL": "gemini-3.5-flash-lite"}
     return os.getenv(name) or defaults[name]
 
 

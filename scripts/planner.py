@@ -12,10 +12,13 @@ From the reference images, job config and prompt templates, return ONE JSON obje
 1. "reference_spec": the visual truth manifest extracted from the reference images. Include at least:
    character (ethnicity, build, likeness, outfit), firearm architecture (one of: bullpup, conventional AR, AK, SMG, handgun),
    optic/magnifier geometry, suppressor (present? finish color), weapon light finish, bipod type (or "none"),
-   magazine profile and caliber, sidearm details, and "strip_items" (everything in the references that must NOT
-   appear: US flags, play buttons, text overlays, back-slung rifles, etc.). Only state what you can see; use "unknown" otherwise.
+   magazine profile and caliber, sidearm details, and "strip_items" (non-subject artifacts that must NOT appear: UI overlays such as play/mute buttons, text, flags,
+   plus anything job_config asks to strip. Do NOT strip the subject's own features or the scene background; backgrounds are
+   handled by the environment preset). Only state what you can see; write exactly "unknown" for anything not visible.
 2. "assembled_prompt": the final clean generation prompt, stitched from the templates below with every {placeholder}
-   filled in. Include ONLY the modules relevant to the job config. No stale boilerplate: never mention a bipod unless
+   filled in. Keep each relevant template's wording VERBATIM (base_header, style_block, consistency_rules,
+   negative_prompt, and the chosen weapon/holster/perspective/backdrop modules), changing only placeholders and
+   job_config/reference-driven specifics; do not summarize or shorten them. Include ONLY the modules relevant to the job config. No stale boilerplate: never mention a bipod unless
    grounding == "bipod", never mention a sling unless asked, no unfilled braces. Apply job_config overrides
    (environment preset, weapon swaps, strip requests) over what the references show.
 Return JSON only."""

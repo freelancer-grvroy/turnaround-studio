@@ -16,8 +16,44 @@ import utils  # noqa: E402
 PROMPTS = utils.ROOT / "prompts"
 
 
+RATIOS = {"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
+WEAPON_MODES = {"weapon_in_hands", "rifle_on_back", "empty_hands"}
+PERSPECTIVES = {"front_right_3_4", "front_left_3_4", "pose_matched"}
+GROUNDINGS = {"grip_and_mag", "bipod", "pose_matched"}
+
+
 def aspect_ratio(cfg: dict) -> str:
-    return cfg.get("aspect_ratio") or ("3:2" if cfg["pipeline"].upper() in ("A", "B") else "4:3")
+    return cfg.get("aspect_ratio") or ("3:2" if cfg["pipeline"].upper() in ("A", "B") else "16:9")
+
+
+def validate_config(cfg: dict) -> list[str]:
+    """Return a list of problems with job_config.json (empty = valid)."""
+    errs = []
+    p = str(cfg.get("pipeline", "")).upper()
+    if p not in ("A", "B", "C", "D"):
+        return [f'pipeline must be A, B, C or D (got {cfg.get("pipeline")!r})']
+    if cfg.get("aspect_ratio") and cfg["aspect_ratio"] not in RATIOS:
+        errs.append(f'aspect_ratio {cfg["aspect_ratio"]!r} not one of {sorted(RATIOS)}')
+    if p in ("A", "B") and cfg.get("weapon_mode") and cfg["weapon_mode"] not in WEAPON_MODES:
+        errs.append(f'weapon_mode must be one of {sorted(WEAPON_MODES)}')
+    if p in ("C", "D"):
+        ws = cfg.get("weapon_studio") or {}
+        if ws.get("perspective") and ws["perspective"] not in PERSPECTIVES:
+            errs.append(f'weapon_studio.perspective must be one of {sorted(PERSPECTIVES)}')
+        if ws.get("grounding") and ws["grounding"] not in GROUNDINGS:
+            errs.append(f'weapon_studio.grounding must be one of {sorted(GROUNDINGS)}')
+        if p == "D":
+            for k in ("weapon_name", "caliber"):
+                if not ws.get(k):
+                    errs.append(f"weapon_studio.{k} is required for pipeline D")
+    return errs
+
+
+def unknown_fields(spec, path="") -> list[str]:
+    """Paths in reference_spec whose value is 'unknown' (the references did not show it)."""
+    if isinstance(spec, dict):
+        return [u for k, v in spec.items() for u in unknown_fields(v, f"{path}{k}.")]
+    return [path.rstrip(".")] if isinstance(spec, str) and spec.strip().lower() == "unknown" else []
 
 
 def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> int:
@@ -27,6 +63,10 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
         print(f"error: {cfg_path} not found", file=sys.stderr)
         return 2
     cfg = utils.load_json(cfg_path)
+    problems = validate_config(cfg)
+    if problems:
+        print("error: invalid job_config.json:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 2
     refs = utils.load_ref_images(job / "refs")
     if not refs:
         print(f"error: no .png/.jpg/.jpeg/.webp images in {job / 'refs'}", file=sys.stderr)
@@ -36,6 +76,9 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
     spec, prompt = planner.build_spec_and_prompt(client, cfg, refs, PROMPTS)
     (job / "reference_spec.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
     (job / "prompt.txt").write_text(prompt, encoding="utf-8")
+    unknown = unknown_fields(spec)
+    if unknown:
+        print(f"warning: references do not show: {', '.join(unknown)} (add refs or the model will invent them)")
     if dry_run:
         print("=== reference_spec ===\n" + json.dumps(spec, indent=2) + "\n=== prompt ===\n" + prompt)
         return 0

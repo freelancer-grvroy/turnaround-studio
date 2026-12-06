@@ -46,3 +46,8 @@ Place a `job_config.json` inside `jobs/op_01/` and run the harness directly:
 ```bash
 python scripts/harness.py jobs/op_01
 ```
+
+## Limitations
+- Pipeline B is a single generate/critique loop; the staged extract -> base character -> loadout passes are not automated yet.
+- Image generation needs a billed Gemini API project; the free tier has no image quota.
+- The three `SKILL.md` copies (`.agents/`, `.claude/`, `.gemini/antigravity/`) must stay byte-identical; `scripts/test_harness_offline.py` checks this.

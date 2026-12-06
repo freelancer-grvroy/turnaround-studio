@@ -47,4 +47,16 @@ with tempfile.TemporaryDirectory() as d:
         assert harness.run(job, 3, client=object()) == 0
     assert calls == ["init", "init", "edit"] or calls == ["init", "edit", "edit"], calls
     assert (job / "final.png").is_file() and len(json.loads((job / "audit_log.json").read_text())) == 3
+
+# config validation, unknown detection, aspect default, skill copies identical
+assert harness.validate_config({"pipeline": "A"}) == []
+assert harness.validate_config({"pipeline": "X"})
+assert harness.validate_config({"pipeline": "D", "weapon_studio": {}})  # needs name + caliber
+assert harness.validate_config({"pipeline": "D", "weapon_studio": {"weapon_name": "X", "caliber": "9mm"}}) == []
+assert harness.validate_config({"pipeline": "C", "weapon_studio": {"grounding": "floating"}})
+assert harness.aspect_ratio({"pipeline": "C"}) == "16:9" and harness.aspect_ratio({"pipeline": "A"}) == "3:2"
+assert harness.unknown_fields({"a": {"b": "unknown", "c": "x"}, "d": "unknown"}) == ["a.b", "d"]
+import hashlib
+skills = [utils.ROOT / p / "SKILL.md" for p in (".agents/skills/turnaround", ".claude/skills/turnaround", ".gemini/antigravity/skills/turnaround")]
+assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in skills}) == 1, "SKILL.md copies differ"
 print("offline tests OK")
