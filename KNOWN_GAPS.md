@@ -28,3 +28,8 @@ Status after Phase 3. Phase 4 = live dry run & calibration.
 - First live `--dry-run` on `jobs/op_01` failed with 429 RESOURCE_EXHAUSTED: key is on the Free Tier, quota limit 0 for `gemini-4-neon`. Needs billing enabled on the AI Studio project (or a different planner model with free quota).
 - Dry run used a throwaway `jobs/op_01/job_config.json` (pipeline A, night_mountain_base, strip US flags); jobs/ is git-ignored.
 - Not pushed to GitHub: remote `origin` already points at `freelancer-grvroy/turnaround-studio`; push only after a live sheet passes.
+
+## Free-tier probe (2026-12-06)
+- Text models with free quota on the user's key: `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`. `.env` now uses 3.5-flash (planner) and 3.5-flash-lite (critic). `gemini-4-neon`, `gemini-2.5-*` unavailable.
+- ALL image models (`gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-2.5-flash-image`, `gemini-3.1-flash-lite-image`) return 429 on free tier. Image generation needs API billing (pay-as-you-go; a Google AI Pro app subscription does not cover the API).
+- Dry run with free models works. Observed: the planner prompt is much shorter than the templates (drops consistency rules, holster details, sheet layout wording) and the spec only saw a handgun (refs may lack the rifle/character angles). Tune planner instructions to keep template text verbatim.
