@@ -22,3 +22,9 @@ Status after Phase 3. Phase 4 = live dry run & calibration.
 
 ## Git
 - Commits are local only, never pushed. Commit messages carry a Co-Authored-By line; Phase 1 message has a trailing period vs. the spec.
+
+## Phase 4 findings (2026-12-06)
+- `models.list()` on the user's key: `gemini-4-neon` and `gemini-3-pro-image` exist; `gemini-flash-lite` does NOT (nearest: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`). Fix `CRITIC_MODEL` in `.env`.
+- First live `--dry-run` on `jobs/op_01` failed with 429 RESOURCE_EXHAUSTED: key is on the Free Tier, quota limit 0 for `gemini-4-neon`. Needs billing enabled on the AI Studio project (or a different planner model with free quota).
+- Dry run used a throwaway `jobs/op_01/job_config.json` (pipeline A, night_mountain_base, strip US flags); jobs/ is git-ignored.
+- Not pushed to GitHub: remote `origin` already points at `freelancer-grvroy/turnaround-studio`; push only after a live sheet passes.
