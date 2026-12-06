@@ -1,0 +1,32 @@
+{
+  "A": [
+    {"id": "unified_canvas", "severity": "HARD", "rule": "Single continuous 3:2 landscape background with zero split-screen seam, borders, text, or watermarks."},
+    {"id": "scale_and_framing", "severity": "HARD", "rule": "Identical character scale in both views on a shared ground line; full head-to-toe framing with feet/boots completely visible."},
+    {"id": "photorealism_lock", "severity": "HARD", "rule": "Cinematic photoreal AAA rendering; zero anime, comic, or illustrated lineart."},
+    {"id": "demographics_and_proportions", "severity": "HARD", "rule": "Matches requested ethnicity, likeness, build, and realistic leg-to-torso ratio (no compressed/short legs)."},
+    {"id": "artifact_cleanup", "severity": "SOFT", "rule": "Zero unwanted reference artifacts (removed US flags, video play buttons, text overlays, or excluded gameplay items)."},
+    {"id": "primary_weapon_fidelity", "severity": "SOFT", "rule": "Exact 1:1 match to reference_spec weapon model, optic/magnifier, suppressor, foregrip, and caliber-accurate magazine."},
+    {"id": "dual_view_weapon_parity", "severity": "SOFT", "rule": "Weapon pose matches config in BOTH front and back views (held in hands with trigger finger off trigger, or mounted on back if specified) with no unwanted front sling strap."},
+    {"id": "sidearm_and_holster_parity", "severity": "SOFT", "rule": "Sidearm is fully seated in the specified thigh/belt holster (never in hand), visible in BOTH views, with exact requested suppressor and finish color."},
+    {"id": "gear_physics", "severity": "SOFT", "rule": "No floating gear, no backpack on the front, no extra limbs/fingers, and no duplicated weapons."}
+  ],
+  "B": [
+    {"id": "zero_text_and_unified_canvas", "severity": "HARD", "rule": "Single continuous background with zero text, labels, logos, or watermarks."},
+    {"id": "dual_view_parity", "severity": "SOFT", "rule": "All staged elements (backpack scale, mask, hair length, held primary weapon, holstered sidearm) match identically across front and back views."},
+    {"id": "asset_cleanliness", "severity": "SOFT", "rule": "Extracted backpack/gear has zero residual flags, drum mags, or gameplay clutter."},
+    {"id": "demographics_and_scale", "severity": "HARD", "rule": "Matches requested demographics, height, build, and proportional backpack sizing."}
+  ],
+  "C": [
+    {"id": "camera_and_level_lock", "severity": "HARD", "rule": "Matches requested 3/4 angle (Front-Right 25-30 deg or Front-Left 30-35 deg), 10-15 deg elevated view, sitting upright and level (unless pose-matched)."},
+    {"id": "full_containment", "severity": "HARD", "rule": "100% of barrel, suppressor, extended stock, and draped sling fit cleanly inside the frame without cropping."},
+    {"id": "architecture_fidelity", "severity": "HARD", "rule": "Core firearm architecture preserved (e.g., bullpup action never converted to conventional AR receiver/buffer tube)."},
+    {"id": "attachment_and_finish_fidelity", "severity": "SOFT", "rule": "Optics, mounts, weapon lights, bipods, and finishes match reference_spec exactly (no silent EOTech/Aimpoint/Harris swaps or color drift)."},
+    {"id": "clean_extraction_and_grounding", "severity": "SOFT", "rule": "Zero leftover hands, operators, cases, or UI icons; grounded naturally without hallucinated bipods."}
+  ],
+  "D": [
+    {"id": "camera_and_level_lock", "severity": "HARD", "rule": "Strict 3/4 Front-Right perspective (25-30 deg), 10-15 deg elevated view, upright and level on seamless white-grey backdrop."},
+    {"id": "design_fidelity", "severity": "SOFT", "rule": "Matches original firearm design and requested stock/optic/color configuration with no unrequested foregrips."},
+    {"id": "catalog_props_accuracy", "severity": "SOFT", "rule": "Exactly 2 spare magazines on the floor behind the weapon: ONE visibly filled and ONE visibly empty, plus loose rounds of the exact requested caliber."},
+    {"id": "catalog_typography", "severity": "SOFT", "rule": "Small, clean, centered top header text strictly reading '[Weapon Name] Platform' with zero typos."}
+  ]
+}

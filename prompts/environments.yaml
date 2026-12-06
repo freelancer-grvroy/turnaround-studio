@@ -1,0 +1,23 @@
+lighting_suffix: >-
+  The background is soft and out of focus so the character stands out.
+  Soft studio key light with subtle rim light separates the silhouette.
+  Realistic contact shadows sit under the feet.
+
+presets:
+  night_mountain_base:
+    label: "Night Mountain Base"
+    prompt: >-
+      Dark, moody, desaturated backdrop of a mountainous valley and forest
+      with a lake based distant Military base fog with a vignette (Night time).
+
+  day_mountain_base:
+    label: "Day Mountain Base"
+    prompt: >-
+      Bright, moody, saturated backdrop of a mountainous valley and forest
+      with a lake based distant Military base fog with a vignette (Day time).
+
+  snowy_forest_outpost:
+    label: "Snowy Forest Outpost"
+    prompt: >-
+      Bright, moody, desaturated backdrop of a military camp and outpost
+      inside a snowy forest fading into evening fog with a vignette.

@@ -1,0 +1,101 @@
+# ==============================================================================
+# PIPELINE A & B: CHARACTER TURNAROUND MODULES
+# ==============================================================================
+character:
+  base_header: >-
+    Hyperrealistic AAA video-game character concept art turnaround sheet.
+    It shows a single character in two full-body views side by side on one
+    landscape canvas (3:2). The left view is a front 3/4 view and the right
+    view is a back 3/4 view. It is the same person, outfit and gear in both
+    views, at the same scale, standing on the same ground line, with
+    head-to-toe framing and visible feet.
+
+  style_block: >-
+    Style is cinematic photoreal digital painting like {style_anchor} with
+    ultra-detailed fabric, stitching, wear, dirt and scuffs. The look is sharp and 8K.
+
+  weapon_in_hands: >-
+    WEAPON IN HANDS ({weapon_ref}): Reproduce the rifle from {weapon_ref} exactly,
+    keeping its model, color, scope, suppressor, grip, magazine profile, and attachments.
+    In the front view, the character holds it at a relaxed low-ready position diagonally
+    across the body. The dominant hand is on the pistol grip with the trigger finger off
+    the trigger, and the support hand is under the handguard. The muzzle points down and
+    outward toward the center of the sheet. {sling_clause}
+    In the back view, the same rifle is still held in the hands at the same angle, with
+    the barrel and suppressor sticking out past the body toward the center of the sheet.
+    Make sure the attachments and the rifle design are exact with no redesigns.
+
+  rifle_on_back: >-
+    RIFLE ON BACK ({weapon_ref}): Reproduce the rifle from {weapon_ref} exactly,
+    keeping its model, color, scope, suppressor, magazine, foregrip, and attachments.
+    The rifle is securely strapped/mounted diagonally on the right side of the character's
+    backpack/back, with the buttstock extending upward past the right shoulder and the
+    barrel and suppressor angled downward toward the lower back/hip. In the back view,
+    the full rifle and all its attachments are clearly visible resting tightly against
+    the right side of the pack. In the front view, only the buttstock peeking up behind
+    the right shoulder is visible, with the character's hands empty and relaxed at their sides.
+
+  holstered_sidearm: >-
+    HOLSTERED SIDEARM ({sidearm_ref}): Reproduce the pistol from {sidearm_ref} exactly
+    (along with all its attachments). It sits fully inside a drop-leg tactical thigh
+    holster on the {holster_side} thigh, with two leg straps and a belt attachment.
+    The holster is visible in both views. {suppressor_note}
+
+  staged_empty_holster: >-
+    Dress the character in {outfit_notes}, with an empty pistol holster on the
+    {holster_side} hip/thigh and empty hands at their sides. No text, no labels,
+    hyperrealistic concept art front and back view.
+
+  consistency_rules: >-
+    CONSISTENCY RULES: Same character, face, outfit, weapon and gear in both views.
+    The gear must match the reference images exactly, with no redesigns.
+    Anatomy and hand grip must be correct, and nothing may float.
+
+  negative_prompt: >-
+    NEGATIVE PROMPT: No extra people, extra limbs or fingers, or duplicated weapons.
+    The pistol must not be in a hand. No mismatched outfits between views, no cropped
+    feet, no cartoon or anime style, no text, labels or watermark. No blurry weapons,
+    no backpack on the front, no floating gear, no split-screen divider or seam.
+    {extra_negatives}
+
+# ==============================================================================
+# PIPELINE C & D: WEAPON STUDIO & CATALOG MODULES
+# ==============================================================================
+weapon_studio:
+  front_right_3_4: >-
+    Captured in a 3/4 front-right studio product perspective, angled roughly 25 to 30
+    degrees toward the camera with its barrel and suppressor pointing diagonally down
+    and toward the far-right foreground, while the buttstock recedes diagonally toward
+    the mid-left background. Shot from a slightly elevated camera height (about 10 to
+    15 degrees looking down), providing a clear view of the upper receiver, scope dials,
+    and top rails alongside the right-hand side of the receiver, magazine, and pistol grip.
+
+  front_left_3_4: >-
+    Positioned in a front-left three-quarter (3/4) studio product perspective, angled
+    roughly 30 to 35 degrees toward the camera with the muzzle/suppressor pointing toward
+    the lower-left foreground and the buttstock receding toward the upper-right. Captured
+    from a slightly elevated camera angle (about 10 to 15 degrees looking down), clearly
+    showing the full left-side profile of the receiver, handguard, magazine, and stock,
+    along with the top rail, optic objective, and muzzle face.
+
+  grounding:
+    grip_and_mag: >-
+      The firearm sits perfectly upright and level with no tilt, supported naturally
+      on its pistol grip and magazine base.
+    bipod: >-
+      The rifle sits upright and level with no tilt, resting naturally on its deployed bipod.
+    pose_matched: >-
+      Strictly replicate the exact resting tilt and 3/4 perspective of the supplied
+      pose-reference image.
+
+  studio_backdrop: >-
+    Zoom out to fit 100% of the weapon cleanly inside the frame against a seamless
+    white-to-light-grey studio sweep with soft, diffused studio lighting and subtle
+    contact shadows. Strip all hands, operators, cases, backgrounds, and UI overlays.
+    Keep all original platform architecture and accessories intact; do not overdo.
+
+  catalog_props: >-
+    Place exactly 2 spare magazines on the floor behind the main magazine—one visibly
+    filled with {caliber} rounds and one visibly empty—along with a few loose {caliber}
+    bullets nearby. Add small, clean, centered header text at the top of the frame
+    strictly reading: {weapon_name} Platform
