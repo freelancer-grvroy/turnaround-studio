@@ -1,0 +1,24 @@
+# Known Gaps (to revisit)
+
+Status after Phase 3. Phase 4 = live dry run & calibration.
+
+## Not yet verified live
+- No real Gemini call has ever run; all testing was offline with mocks.
+- Default model names (`gemini-4-neon`, `gemini-3-pro-image`, `gemini-flash-lite`) are unconfirmed on the user's API key. A 404 means fix them in `.env`.
+- `GEMINI_API_KEY` in `.env` not checked.
+- `/turnaround` never launched in Claude Code, Gemini, Antigravity or Copilot CLI.
+- Copilot CLI is assumed to read `.agents/skills/` (canonical copy); unconfirmed.
+- `jobs/op_01/job_config.json` doesn't exist yet (only `refs/` with 3 screenshots).
+
+## Inconsistencies
+- Aspect ratio for Pipelines C/D: SKILL.md says `16:9`; `harness.py` fallback is `4:3`. SKILL.md value wins in practice. Pick one.
+- Three SKILL.md copies must be kept byte-identical by hand (no sync script).
+
+## Weak spots
+- `job_config.json` is not schema-validated. Keys like `weapon_mode` and `weapon_studio.grounding` only work via the planner prompt; a bad value yields a poor prompt, not an error.
+- Pipeline B (staged: extract backpack -> base character -> loadout pass) is only one generation loop in the harness; no multi-pass staging.
+- Critic: rules the model omits count as FAIL (could cause spurious retries); `gemini-flash-lite` may be too weak for fine weapon-fidelity checks.
+- Empty skill folders aren't an issue now, but `scripts/` has no `.gitkeep`-style guard against future emptiness.
+
+## Git
+- Commits are local only, never pushed. Commit messages carry a Co-Authored-By line; Phase 1 message has a trailing period vs. the spec.
