@@ -25,12 +25,24 @@ source .venv/bin/activate      # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-## Run Your First Asset
+### 2. Configure API Key
+```bash
+cp .env.example .env           # Windows PowerShell: copy .env.example .env
+```
+Open `.env` and paste your `GEMINI_API_KEY`.
 
-1. Create `jobs/op_01/refs/` and drop reference images in it (character angles, primary rifle, sidearm, backpack).
-2. In an AI CLI (Copilot, Claude Code, Gemini, Antigravity) at the repo root:
-   `/turnaround jobs/op_01 "remove US flags, night mountain base, swap to DDM4"`
-   (or: `Run the turnaround skill on jobs/op_01`). Answer the interview; the harness writes `reference_spec.json`, runs up to 3 critique/edit iterations, and saves `final.png` + `audit_log.json`.
+### 3. Run Your First Asset (Interactive CLI Mode)
+1. Create a folder under `jobs/` with a `refs/` subfolder (e.g., `jobs/op_01/refs/`).
+2. Drop your reference images inside `refs/` (character angles, primary rifle, sidearm, backpack).
+3. Open **Copilot CLI**, **Claude Code**, **Gemini CLI**, or **Antigravity CLI** in the repo root and run:
+```text
+/turnaround jobs/op_01 "remove US flags, night mountain base, swap to DDM4"
+```
+*(If your CLI does not auto-complete slash commands, type: `Run the turnaround skill on jobs/op_01`.)*
+4. Answer the quick interview questions. The harness will generate `reference_spec.json`, run up to 3 automated critique/edit iterations, and save `final.png` + `audit_log.json`.
 
-### Fallback (no AI CLI)
-Put a `job_config.json` in `jobs/op_01/` and run `python scripts/harness.py jobs/op_01`.
+### 4. Fallback Mode (No AI CLI)
+Place a `job_config.json` inside `jobs/op_01/` and run the harness directly:
+```bash
+python scripts/harness.py jobs/op_01
+```
