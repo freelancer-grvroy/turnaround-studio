@@ -51,3 +51,40 @@ python scripts/harness.py jobs/op_01
 - Pipeline B is a single generate/critique loop; the staged extract -> base character -> loadout passes are not automated yet.
 - Image generation needs a billed Gemini API project; the free tier has no image quota.
 - The three `SKILL.md` copies (`.agents/`, `.claude/`, `.gemini/antigravity/`) must stay byte-identical; `scripts/test_harness_offline.py` checks this.
+
+## Appendix: Working Sample (Pipeline C, suppressed pistol)
+
+Files in [`examples/pistol_studio/`](examples/pistol_studio/): the `job_config.json` used, the planner's `prompt.txt`, and the resulting `final.png` (first-attempt pass, 1 image + 1 critic call). Reference screenshots are not included.
+
+![Pipeline C result: Glock 19 Gen 5 with suppressor and weapon light, front-right 3/4](examples/pistol_studio/final.png)
+
+**Setup:** create `jobs/op_01/refs/` and drop in 2-3 photos of the pistol (any angle; refs define identity, not pose), then copy the config:
+
+```bash
+mkdir -p jobs/op_01/refs            # add your reference images here
+cp examples/pistol_studio/job_config.json jobs/op_01/job_config.json
+```
+
+**Config** (`front_right_3_4` forces the 3/4 angle; use `pose_matched` only to copy the reference's own angle):
+
+```json
+{"pipeline": "C", "aspect_ratio": "16:9",
+ "strip_items": ["hands", "play button", "mute icon", "background"],
+ "custom_notes": "Handgun studio extraction on white-grey sweep, keep suppressor and TLR-1 HL light.",
+ "weapon_studio": {"perspective": "front_right_3_4", "grounding": "grip_and_mag", "addons": []}}
+```
+
+**Run, interactive** (Claude Code, Gemini, Antigravity or Copilot CLI in the repo root):
+
+```text
+/turnaround jobs/op_01 "pistol studio shot, front-right 3/4, keep suppressor and light, strip hands and play button"
+```
+
+**Run, direct:**
+
+```bash
+python scripts/harness.py jobs/op_01 --dry-run   # planner only: inspect reference_spec.json and prompt.txt
+python scripts/harness.py jobs/op_01             # full Plan -> Act -> Critique -> Refine loop
+```
+
+**Outputs** in `jobs/op_01/`: `reference_spec.json`, `prompt.txt`, `v1.png`..`vN.png`, `audit_log.json`, and `final.png` on pass. Exit codes: `0` pass, `1` retry limit hit (review the latest `vN.png`), `2` bad config or missing refs.

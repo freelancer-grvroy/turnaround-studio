@@ -1,0 +1,16 @@
+{
+ "pipeline": "C",
+ "aspect_ratio": "16:9",
+ "strip_items": [
+  "hands",
+  "play button",
+  "mute icon",
+  "background"
+ ],
+ "custom_notes": "Handgun studio extraction on white-grey sweep, keep suppressor and TLR-1 HL light.",
+ "weapon_studio": {
+  "perspective": "front_right_3_4",
+  "grounding": "grip_and_mag",
+  "addons": []
+ }
+}
