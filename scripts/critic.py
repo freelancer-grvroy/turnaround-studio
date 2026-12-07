@@ -47,6 +47,7 @@ def run_vision_critic(client, pipeline: str, reference_spec: dict,
                       ref_images: list[tuple[str, types.Part]], candidate_path: Path,
                       prompts_dir: Path, job_config: dict | None = None) -> dict:
     rules = load_json(Path(prompts_dir) / "critic_checklists.json")[pipeline.upper()]
+    rules += (job_config or {}).get("extra_critic_rules", [])  # per-job rules, e.g. suppressor length
     contents = [
         "You are a strict visual QA critic. Judge the CANDIDATE image against each rule below and the reference_spec. "
         "For every rule return status PASS or FAIL (note: concise reason if FAIL). Put specific, actionable "
