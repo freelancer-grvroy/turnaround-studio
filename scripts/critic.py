@@ -43,11 +43,30 @@ def finalize(verdict: dict, rules: list[dict]) -> dict:
             "failed_deltas": deltas if failed else []}
 
 
+# The checklist's "held in hands, or on back" wording let the critic pick the wrong branch.
+PARITY = {
+    "weapon_in_hands": "The one rifle is held in the hands in BOTH views, trigger finger off the trigger. In the back "
+                       "view it is correct for the body to hide most of it, with the barrel showing past the body. "
+                       "Any rifle slung or mounted on the back is a FAIL.",
+    "rifle_on_back": "The one rifle is mounted on the back in BOTH views and the hands are empty.",
+}
+
+
+def load_rules(pipeline: str, prompts_dir: Path, job_config: dict | None = None) -> list[dict]:
+    job = job_config or {}
+    rules = load_json(Path(prompts_dir) / "critic_checklists.json")[pipeline.upper()]
+    text = PARITY.get(job.get("weapon_mode"))
+    if text:
+        if not job.get("include_front_sling"):
+            text += " No front sling strap."
+        rules = [{**r, "rule": text} if r["id"] == "dual_view_weapon_parity" else r for r in rules]
+    return rules + job.get("extra_critic_rules", [])  # per-job rules, e.g. suppressor length
+
+
 def run_vision_critic(client, pipeline: str, reference_spec: dict,
                       ref_images: list[tuple[str, types.Part]], candidate_path: Path,
                       prompts_dir: Path, job_config: dict | None = None) -> dict:
-    rules = load_json(Path(prompts_dir) / "critic_checklists.json")[pipeline.upper()]
-    rules += (job_config or {}).get("extra_critic_rules", [])  # per-job rules, e.g. suppressor length
+    rules = load_rules(pipeline, prompts_dir, job_config)
     contents = [
         "You are a strict visual QA critic. Judge the CANDIDATE image against each rule below and the reference_spec. "
         "For every rule return status PASS or FAIL (note: concise reason if FAIL). Put specific, actionable "

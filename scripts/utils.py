@@ -25,7 +25,7 @@ def get_client() -> genai.Client:
     if not os.getenv("GEMINI_API_KEY"):
         raise SystemExit("GEMINI_API_KEY is not set (copy .env.example to .env and fill it in).")
     version = os.getenv("GOOGLE_GENAI_API_VERSION")
-    opts = types.HttpOptions(api_version=version) if version else None
+    opts = types.HttpOptions(api_version=version, retry_options=types.HttpRetryOptions(attempts=4, initial_delay=2.0))
     return genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=opts)
 
 

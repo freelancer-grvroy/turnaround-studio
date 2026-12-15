@@ -68,5 +68,5 @@ Save the finalized configuration to `<job_folder>/job_config.json` using this sc
 1. Run `python scripts/harness.py <job_folder>` (using the project's `.venv` Python if present).
 2. Stream or summarize the output:
    * Report whether the job **PASSED** or hit the **3-retry circuit breaker**.
-   * Show the exact path to `<job_folder>/final.png` (or the latest `vN.png`) and `<job_folder>/audit_log.json`.
+   * Show the exact path to `<job_folder>/final.png` (or `best.png`, the closest attempt; exit code 3 means API credits ran out, so tell the user to top up) and `<job_folder>/audit_log.json`.
    * If any checks failed on the final attempt, list the exact `failed_deltas` so the user can decide whether to run one manual follow-up tweak.

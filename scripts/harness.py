@@ -12,6 +12,7 @@ import critic  # noqa: E402
 import generator  # noqa: E402
 import planner  # noqa: E402
 import utils  # noqa: E402
+from google.genai import errors as genai_errors  # noqa: E402
 
 PROMPTS = utils.ROOT / "prompts"
 
@@ -56,6 +57,17 @@ def unknown_fields(spec, path="") -> list[str]:
     return [path.rstrip(".")] if isinstance(spec, str) and spec.strip().lower() == "unknown" else []
 
 
+CREDITS_MSG = "stopped: Gemini API credits are depleted (HTTP 402). Top up at https://ai.studio/projects and rerun."
+
+
+def best_attempt(log: list[dict]) -> dict:
+    """Fewest HARD failures, then fewest SOFT, then the earliest attempt (fresh generations beat later edits)."""
+    def key(a):
+        fails = [r for r in a["verdict"]["results"] if r["status"] == "FAIL"]
+        return (sum(r["severity"] == "HARD" for r in fails), len(fails), a["attempt"])
+    return min(log, key=key)
+
+
 def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> int:
     job = Path(job)
     cfg_path = job / "job_config.json"
@@ -84,16 +96,23 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
         return 0
 
     pipeline, ratio = cfg["pipeline"].upper(), aspect_ratio(cfg)
-    log, verdict, prev, memory = [], None, None, ""
+    log, verdict, prev, memory, code = [], None, None, "", 1
     for n in range(1, max_retries + 1):
         out = job / f"v{n}.png"
-        if prev is None or verdict["severity"] == "HARD":
-            used = prompt + memory
-            generator.generate_initial(client, used, refs, ratio, out)
-        else:
-            used = generator.locked_delta_prompt(verdict["failed_deltas"])
-            generator.generate_surgical_edit(client, prev, refs, verdict["failed_deltas"], ratio, out)
-        verdict = critic.run_vision_critic(client, pipeline, spec, refs, out, PROMPTS, cfg)
+        try:
+            if prev is None or verdict["severity"] == "HARD":
+                used = prompt + memory
+                generator.generate_initial(client, used, refs, ratio, out)
+            else:
+                used = generator.locked_delta_prompt(verdict["failed_deltas"])
+                generator.generate_surgical_edit(client, prev, refs, verdict["failed_deltas"], ratio, out)
+            verdict = critic.run_vision_critic(client, pipeline, spec, refs, out, PROMPTS, cfg)
+        except genai_errors.ClientError as e:
+            if e.code != 402:
+                raise
+            print(CREDITS_MSG, file=sys.stderr)
+            code = 3
+            break
         log.append({"attempt": n, "prompt_or_delta": used, "verdict": verdict, "image": str(out)})
         (job / "audit_log.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
         print(f"attempt {n}: {verdict['severity']} ({sum(r['status'] == 'FAIL' for r in verdict['results'])} failed)")
@@ -106,12 +125,16 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
             memory = "\n\nPREVIOUS_FAILURE_MEMORY (do not repeat these mistakes):\n" + \
                      "\n".join(f"- {d}" for d in verdict["failed_deltas"])
 
-    print(f"FAILED after {max_retries} attempts. Remaining failed checks:")
-    for r in verdict["results"]:
+    if not log:
+        return code
+    best = best_attempt(log)
+    shutil.copyfile(best["image"], job / "best.png")
+    print(f"{'STOPPED' if code == 3 else 'FAILED'} after {len(log)} attempt(s). Failed checks on the best attempt (v{best['attempt']}):")
+    for r in best["verdict"]["results"]:
         if r["status"] == "FAIL":
             print(f"  [{r['severity']}] {r['id']}: {r['note']}")
-    print(f"Latest image for human review: {prev}")
-    return 1
+    print(f"Best attempt for human review: {job / 'best.png'}")
+    return code
 
 
 def main() -> None:
@@ -120,7 +143,14 @@ def main() -> None:
     ap.add_argument("--max-retries", type=int, default=3)
     ap.add_argument("--dry-run", action="store_true", help="plan only: print spec + prompt, no image generation")
     a = ap.parse_args()
-    sys.exit(run(a.job_folder, a.max_retries, a.dry_run))
+    try:
+        code = run(a.job_folder, a.max_retries, a.dry_run)
+    except genai_errors.ClientError as e:  # planner stage; mid-loop 402s are handled inside run()
+        if e.code != 402:
+            raise
+        print(CREDITS_MSG, file=sys.stderr)
+        code = 3
+    sys.exit(code)
 
 
 if __name__ == "__main__":

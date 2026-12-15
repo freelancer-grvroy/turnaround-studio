@@ -87,4 +87,4 @@ python scripts/harness.py jobs/op_01 --dry-run   # planner only: inspect referen
 python scripts/harness.py jobs/op_01             # full Plan -> Act -> Critique -> Refine loop
 ```
 
-**Outputs** in `jobs/op_01/`: `reference_spec.json`, `prompt.txt`, `v1.png`..`vN.png`, `audit_log.json`, and `final.png` on pass. Exit codes: `0` pass, `1` retry limit hit (review the latest `vN.png`), `2` bad config or missing refs.
+**Outputs** in `jobs/op_01/`: `reference_spec.json`, `prompt.txt`, `v1.png`..`vN.png`, `audit_log.json`, and `final.png` on pass, `best.png` (the closest attempt) when it does not. Exit codes: `0` pass, `1` retry limit hit (review `best.png`), `2` bad config or missing refs, `3` API credits depleted.

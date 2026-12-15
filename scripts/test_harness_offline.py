@@ -48,6 +48,31 @@ with tempfile.TemporaryDirectory() as d:
     assert calls == ["init", "init", "edit"] or calls == ["init", "edit", "edit"], calls
     assert (job / "final.png").is_file() and len(json.loads((job / "audit_log.json").read_text())) == 3
 
+# best attempt: op_07's real numbers (v1: 1 SOFT, v2: 2 SOFT, v3: 1 SOFT) -> v1, not the latest v3
+def att(n, *soft_fails):
+    return {"attempt": n, "image": f"v{n}.png", "verdict": {"results": [
+        {"id": i, "severity": "SOFT", "status": "FAIL", "note": ""} for i in soft_fails]}}
+assert harness.best_attempt([att(1, "a"), att(2, "a", "b"), att(3, "a")])["attempt"] == 1
+hard_att = att(1); hard_att["verdict"]["results"].append({"id": "h", "severity": "HARD", "status": "FAIL", "note": ""})
+assert harness.best_attempt([hard_att, att(2, "a", "b")])["attempt"] == 2  # fewer HARD wins
+
+# 402 mid-loop: stop cleanly (exit 3), keep the best attempt, never write final.png
+from google.genai import errors as genai_errors
+with tempfile.TemporaryDirectory() as d:
+    job = Path(d); (job / "refs").mkdir()
+    Image.new("RGB", (4, 4)).save(job / "refs" / "a.png")
+    (job / "job_config.json").write_text(json.dumps({"pipeline": "A"}))
+    n402 = []
+    def gen402(client, *a):
+        if n402: raise genai_errors.ClientError(402, {"error": {"message": "credits depleted"}})
+        n402.append(1); return fake_gen(client, *a)
+    with mock.patch.object(planner, "build_spec_and_prompt", return_value=({"k": 1}, "PROMPT")), \
+         mock.patch.object(generator, "generate_initial", side_effect=gen402), \
+         mock.patch.object(generator, "generate_surgical_edit", side_effect=gen402), \
+         mock.patch.object(critic, "run_vision_critic", side_effect=lambda *a: critic.finalize(hard, A)):
+        assert harness.run(job, 3, client=object()) == 3
+    assert (job / "best.png").is_file() and not (job / "final.png").exists()
+
 # config validation, unknown detection, aspect default, skill copies identical
 assert harness.validate_config({"pipeline": "A"}) == []
 assert harness.validate_config({"pipeline": "X"})
@@ -56,6 +81,10 @@ assert harness.validate_config({"pipeline": "D", "weapon_studio": {"weapon_name"
 assert harness.validate_config({"pipeline": "C", "weapon_studio": {"grounding": "floating"}})
 assert harness.aspect_ratio({"pipeline": "C"}) == "16:9" and harness.aspect_ratio({"pipeline": "A"}) == "3:2"
 assert harness.unknown_fields({"a": {"b": "unknown", "c": "x"}, "d": "unknown"}) == ["a.b", "d"]
+parity = next(r["rule"] for r in critic.load_rules("A", utils.ROOT / "prompts", {"weapon_mode": "weapon_in_hands"})
+              if r["id"] == "dual_view_weapon_parity")
+assert "held in the hands in BOTH views" in parity and "on the back is a FAIL" in parity
+
 import hashlib
 skills = [utils.ROOT / p / "SKILL.md" for p in (".agents/skills/turnaround", ".claude/skills/turnaround", ".gemini/antigravity/skills/turnaround")]
 assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in skills}) == 1, "SKILL.md copies differ"
