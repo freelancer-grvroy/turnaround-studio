@@ -3,15 +3,14 @@ from pathlib import Path
 
 from google.genai import types
 
-from utils import image_part, labeled_refs, model, save_image_from_response
+from utils import generate, image_part, labeled_refs, model, save_image_from_response
 
 
 def _generate(client, contents: list, aspect_ratio: str, out_path: Path) -> Path:
-    resp = client.models.generate_content(
-        model=model("IMAGE_MODEL"), contents=contents,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(aspect_ratio=aspect_ratio)))
+    resp = generate(client, "act", model=model("IMAGE_MODEL"), contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["IMAGE"],
+                        image_config=types.ImageConfig(aspect_ratio=aspect_ratio)))
     return save_image_from_response(resp, out_path)
 
 

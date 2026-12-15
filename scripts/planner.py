@@ -4,7 +4,7 @@ from pathlib import Path
 
 from google.genai import types
 
-from utils import labeled_refs, load_yaml, model
+from utils import generate_json, labeled_refs, load_yaml
 
 INSTRUCTIONS = """You are the planner for a concept-art generation harness.
 From the reference images, job config and prompt templates, return ONE JSON object with exactly two keys:
@@ -44,10 +44,7 @@ def build_spec_and_prompt(client, job_config: dict, ref_images: list[tuple[str, 
                 f"job_config:\n{json.dumps(job_config, indent=2)}",
                 f"Prompt templates (pipeline {pipeline}):\n{json.dumps(templates, indent=2)}",
                 f"Environment presets:\n{json.dumps(envs, indent=2)}"]
-    resp = client.models.generate_content(
-        model=model("PLANNER_MODEL"), contents=contents,
-        config=types.GenerateContentConfig(response_mime_type="application/json"))
-    data = json.loads(resp.text)
+    data = json.loads(generate_json(client, "plan", "planner", contents))
     if not isinstance(data, dict) or not isinstance(data.get("reference_spec"), dict) \
             or not isinstance(data.get("assembled_prompt"), str):
         raise ValueError("Planner must return {reference_spec: object, assembled_prompt: string}")

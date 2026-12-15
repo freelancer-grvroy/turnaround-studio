@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Turnaround Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#2a2f3a;--tx:#e8eaf0;--mut:#9aa3b2;--acc:#5b8cff}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:980px;margin:0 auto;padding:24px}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+label{display:block;color:var(--mut);font-size:12px;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:8px;background:#0f1218;color:var(--tx);border:1px solid var(--line);border-radius:6px;font:inherit}
+input[type=checkbox],input[type=radio]{width:auto;margin-right:6px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.inline label{display:inline-block;margin:0 14px 0 0;color:var(--tx);font-size:14px}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer;margin-right:8px}
+button.sec{background:#2a2f3a}button:disabled{opacity:.5}
+.refs{display:flex;gap:8px;flex-wrap:wrap}.refs img{height:84px;border-radius:6px;border:1px solid var(--line)}
+pre{background:#0b0d11;padding:10px;border-radius:8px;max-height:300px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
+.hint{color:var(--mut);font-size:12px;margin-top:4px}.warn{color:#ffb454}.err{color:#ff7b72}
+.hide{display:none}.imgs img{max-width:100%;border-radius:8px;margin:8px 0;border:1px solid var(--line)}
+</style></head><body><main>
+<h1>Turnaround Studio</h1><div class="hint" id="jobline"></div>
+
+<div class="card"><h2>Reference images</h2><div class="refs" id="refs"></div><div class="hint" id="refhint"></div></div>
+
+<div class="card"><h2>Pipeline</h2>
+<div class="inline" id="pipes"></div>
+<div class="row">
+ <div><label>Aspect ratio</label><select id="ratio"></select></div>
+</div></div>
+
+<div class="card" id="secAB"><h2>Character</h2><div class="row">
+ <div><label>Style anchor</label><input id="style" list="styles"><datalist id="styles"></datalist></div>
+ <div><label>Environment</label><input id="env" list="envs"><datalist id="envs"></datalist></div>
+ <div><label>Primary weapon</label><select id="wmode"></select></div>
+ <div><label>Holster thigh</label><select id="holster"><option>right</option><option>left</option></select></div>
+ <div><label>Sidearm suppressor colour</label><input id="suppcolor" value="black"></div>
+</div>
+<div class="inline" style="margin-top:12px"><label><input type="checkbox" id="supp">Sidearm has a suppressor</label>
+<label><input type="checkbox" id="sling" checked>Front sling strap</label></div></div>
+
+<div class="card hide" id="secCD"><h2>Weapon studio</h2><div class="row">
+ <div><label>Perspective</label><select id="persp"></select><div class="hint">pose_matched copies the reference's own angle</div></div>
+ <div><label>Grounding</label><select id="ground"></select></div>
+ <div><label>Add-ons (comma separated)</label><input id="addons" placeholder="14-inch barrel, tan sling"></div>
+ <div class="hide" id="dOnly"><label>Weapon name (header)</label><input id="wname"></div>
+ <div class="hide" id="dOnly2"><label>Caliber</label><input id="cal" placeholder="5.56x45mm"></div>
+</div></div>
+
+<div class="card"><h2>Notes and cleanup</h2>
+<label>Items to strip (comma separated)</label><input id="strip" placeholder="US flags, play button, background">
+<label>Custom notes (details the references do not show)</label><textarea id="notes" rows="5"></textarea>
+<div class="hint" id="rules"></div></div>
+
+<div class="card"><h2>Models</h2>
+<div class="hint">Default means the value from .env. Free OpenRouter models need OPENROUTER_API_KEY. Models marked "untested" have not been run in this repo.</div>
+<div id="models"></div><div class="hint" id="cost"></div><div class="hint warn" id="orwarn"></div></div>
+
+<div class="card"><h2>Run</h2>
+<div class="inline"><label>Max retries <select id="retries" style="width:auto"><option>1</option><option>2</option><option selected>3</option></select></label>
+<label><input type="checkbox" id="replan">Replan (ignore cached plan)</label></div>
+<div style="margin-top:12px">
+<button id="bRun">Save and run</button><button class="sec" id="bDry">Dry run (plan only)</button>
+<button class="sec" id="bSave">Save and close</button><button class="sec" id="bDone">Done</button></div>
+<div class="err" id="errs"></div><pre id="log" class="hide"></pre><div class="imgs" id="imgs"></div></div>
+</main>
+<script>
+const T=new URLSearchParams(location.search).get('t');
+const $=id=>document.getElementById(id);
+const api=(p,b)=>fetch(p+(p.includes('?')?'&':'?')+'t='+T,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
+const split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
+const PIPES={A:'A Character turnaround',B:'B Character, staged',C:'C Weapon studio',D:'D Catalog sheet'};
+const ROLES=[['planner','Planner (reads refs, writes the prompt)'],['image','Image (draws the render)'],['critic','Critic (checks the render)']];
+let S;
+function fill(sel,items){sel.replaceChildren();items.forEach(i=>{const o=document.createElement('option');o.value=i.value??i;o.textContent=i.label??i;sel.append(o)})}
+const pipe=()=>document.querySelector('input[name=pipe]:checked').value;
+function showPipe(){const p=pipe(),ab=p=='A'||p=='B';$('secAB').classList.toggle('hide',!ab);$('secCD').classList.toggle('hide',ab);
+ $('dOnly').classList.toggle('hide',p!='D');$('dOnly2').classList.toggle('hide',p!='D');$('ratio').value=(ab?'3:2':'16:9')}
+function priceOf(m){const p=S.prices[m];if(!p)return null;return p.img?`$${p.img}/image`:`$${p.in} in / $${p.out} out per 1M tokens`}
+function buildModels(cur){const box=$('models');box.replaceChildren();
+ ROLES.forEach(([r,title])=>{const d=document.createElement('div');d.className='row';
+  const mk=(lbl,el)=>{const w=document.createElement('div'),l=document.createElement('label');l.textContent=lbl;w.append(l,el);d.append(w);return el};
+  const sel=mk(title,document.createElement('select')),cus=mk('Custom model id (optional)',document.createElement('input'));
+  sel.id='m_'+r;cus.id='c_'+r;
+  const opts=[{value:'',label:`Default (${S.defaults[r]})`}].concat(S.catalog[r].map(m=>({value:m.provider+'|'+m.model,
+   label:`${m.provider}: ${m.model}${m.tested?'':' (untested)'}${priceOf(m.model)?' - '+priceOf(m.model):m.model.endsWith(':free')?' - free':''}`})));
+  fill(sel,opts);
+  const c=(cur||{})[r]||{};if(c.model){const v=(c.provider||'gemini')+'|'+c.model;if(opts.some(o=>o.value==v))sel.value=v;else{cus.value=c.model}}
+  if(r!='image'){const th=mk('Thinking cap',document.createElement('select'));th.id='t_'+r;fill(th,['','MINIMAL','LOW','MEDIUM','HIGH'].map(x=>({value:x,label:x||'Default'})));th.value=(c.thinking||'').toUpperCase()}
+  sel.onchange=cus.oninput=cost;box.append(d)});cost()}
+function models(){const out={};ROLES.forEach(([r])=>{const v=$('m_'+r).value,cus=$('c_'+r).value.trim(),e={};
+ if(cus){e.model=cus;e.provider=v?v.split('|')[0]:(r=='image'?'gemini':(S.config.models?.[r]?.provider||'gemini'));if(cus.includes('/')&&r!='image'&&!v)e.provider='openrouter'}
+ else if(v){[e.provider,e.model]=v.split('|')}
+ const th=$('t_'+r);if(th&&th.value)e.thinking=th.value;if(Object.keys(e).length)out[r]=e});return out}
+function cost(){const m=models(),img=(m.image&&m.image.model)||S.defaults.image,p=S.prices[img];
+ $('cost').textContent=p&&p.img?`Image model ${img}: about $${p.img} per attempt, up to ${$('retries').value} attempts per run.`:`Image model ${img}: price not in the table.`;
+ const needKey=Object.values(m).some(e=>e.provider=='openrouter');
+ $('orwarn').textContent=needKey&&!S.has_openrouter_key?'An OpenRouter model is selected but OPENROUTER_API_KEY is not set in .env.':''}
+function collect(){const p=pipe(),ab=p=='A'||p=='B',c={pipeline:p,aspect_ratio:$('ratio').value,custom_notes:$('notes').value,strip_items:split($('strip').value)};
+ if(ab)Object.assign(c,{style_anchor:$('style').value,environment:$('env').value,weapon_mode:$('wmode').value,include_front_sling:$('sling').checked,
+  holster_side:$('holster').value,sidearm_suppressor:{enabled:$('supp').checked,color:$('suppcolor').value}});
+ else{c.weapon_studio={perspective:$('persp').value,grounding:$('ground').value,addons:split($('addons').value)};
+  if(p=='D'){c.weapon_studio.weapon_name=$('wname').value;c.weapon_studio.caliber=$('cal').value}}
+ const m=models();if(Object.keys(m).length)c.models=m;return c}
+function showErrors(r){$('errs').textContent=(r.errors||[]).join(' | ')}
+async function save(){const r=await api('/api/save',{config:collect()});showErrors(r);return !(r.errors||[]).length}
+let off=0,timer;
+async function poll(){const r=await api('/api/log?from='+off);off=r.next;const pre=$('log');pre.classList.remove('hide');
+ if(r.lines.length){pre.textContent+=r.lines.join('\n')+'\n';pre.scrollTop=pre.scrollHeight}
+ const im=$('imgs');im.replaceChildren();r.images.forEach(n=>{const i=document.createElement('img');i.src='/img/'+n+'?t='+T+'&r='+Date.now();i.alt=n;im.append(i)});
+ if(r.running)timer=setTimeout(poll,1000);else{['bRun','bDry'].forEach(b=>$(b).disabled=false);
+  pre.textContent+=`\nfinished with exit code ${r.code}\n`}}
+async function run(dry){$('log').textContent='';off=0;const r=await api('/api/run',{config:collect(),dry_run:dry,replan:$('replan').checked,max_retries:+$('retries').value});
+ if(r.errors){showErrors(r);return}['bRun','bDry'].forEach(b=>$(b).disabled=true);showErrors({});poll()}
+async function init(){S=await api('/api/state');const c=S.config;
+ $('jobline').textContent='Job folder: '+S.job;
+ S.refs.forEach(n=>{const i=document.createElement('img');i.src='/ref/'+encodeURIComponent(n)+'?t='+T;i.alt=n;i.title=n;$('refs').append(i)});
+ $('refhint').textContent=S.refs.length?S.refs.length+' reference image(s) found.':'No images in refs/. Add some before running.';
+ const pp=$('pipes');Object.entries(PIPES).forEach(([k,v])=>{const l=document.createElement('label'),r=document.createElement('input');r.type='radio';r.name='pipe';r.value=k;r.onchange=showPipe;l.append(r,v);pp.append(l)});
+ document.querySelector(`input[name=pipe][value=${(c.pipeline||'A').toUpperCase()}]`).checked=true;
+ fill($('ratio'),S.ratios);fill($('wmode'),S.weapon_modes);fill($('persp'),S.perspectives);fill($('ground'),S.groundings);
+ S.styles.forEach(s=>{const o=document.createElement('option');o.value=s;$('styles').append(o)});
+ S.environments.forEach(e=>{const o=document.createElement('option');o.value=e.value;o.label=e.label;$('envs').append(o)});
+ $('style').value=c.style_anchor||S.styles[0];$('env').value=c.environment||S.environments[0].value;$('wmode').value=c.weapon_mode||'weapon_in_hands';
+ $('holster').value=c.holster_side||'right';$('supp').checked=!!(c.sidearm_suppressor||{}).enabled;$('suppcolor').value=(c.sidearm_suppressor||{}).color||'black';
+ $('sling').checked=c.include_front_sling!==false;const w=c.weapon_studio||{};
+ $('persp').value=w.perspective||'front_right_3_4';$('ground').value=w.grounding||'grip_and_mag';$('addons').value=(w.addons||[]).join(', ');$('wname').value=w.weapon_name||'';$('cal').value=w.caliber||'';
+ $('strip').value=(c.strip_items||[]).join(', ');$('notes').value=c.custom_notes||'';
+ $('rules').textContent=S.extra_rules?`${S.extra_rules} extra critic rule(s) in job_config.json are kept.`:'';
+ buildModels(c.models);showPipe();if(c.aspect_ratio)$('ratio').value=c.aspect_ratio;
+ $('retries').onchange=cost;
+ $('bRun').onclick=()=>run(false);$('bDry').onclick=()=>run(true);
+ $('bSave').onclick=async()=>{if(await save()){await api('/api/done',{});document.body.textContent='Saved. You can close this tab.'}};
+ $('bDone').onclick=async()=>{await api('/api/done',{});document.body.textContent='Closed. You can close this tab.'}}
+init();
+</script></body></html>

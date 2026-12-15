@@ -5,14 +5,18 @@ One item a day. Tick the box when done. Suggested order is the numbering within 
 ## Quality and reliability (start here)
 - [ ] **Critic stress test:** run the critic on deliberately bad images (missing suppressor, wrong angle, cropped muzzle). If flash-lite passes any, switch `CRITIC_MODEL` to a stronger model.
 - [ ] **Pipeline A live run:** add character angles + rifle + sidearm refs to `jobs/op_02` and run it end to end.
-- [ ] **Retry on API errors:** backoff for 429 / 503 / SSL blips so a hiccup doesn't kill a run.
+- [x] **Retry on API errors:** backoff for 429 / 503 / SSL blips so a hiccup doesn't kill a run.
 - [ ] **Pipeline B staged passes:** extract backpack -> base character (empty holster) -> loadout pass.
 - [ ] **Pre-flight ref check:** planner reports missing required refs (rifle, character angles, holster) and stops to ask, instead of only warning.
 
+- [x] **Browser form and per-job models:** `scripts/ui.py`, `models` in `job_config.json`, OpenRouter option for planner and critic.
+- [ ] **Test free models:** compare OpenRouter free planner/critic against our saved renders before trusting them (needs an OPENROUTER_API_KEY).
+- [ ] **Test `gemini-nano-banana-3`:** one render on a saved job versus `gemini-3-pro-image` (needs credits).
+
 ## Cost and speed
-- [ ] **Cache the plan:** skip the planner when refs and config are unchanged.
+- [x] **Cache the plan:** skip the planner when refs and config are unchanged.
 - [ ] **`--n 3` candidates:** generate several in parallel, critic picks the best.
-- [ ] **Cost log:** record token / image counts per run in `audit_log.json`; add a daily budget cap.
+- [ ] **Daily budget cap:** per-run tokens, images and estimated cost now go to `usage.json`; still need a daily cap that stops runs.
 
 ## Workflow
 - [ ] **Batch mode:** `harness.py jobs/*` with a summary table at the end.

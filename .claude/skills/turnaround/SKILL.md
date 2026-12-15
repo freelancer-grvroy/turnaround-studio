@@ -12,7 +12,15 @@ When invoked with a job folder path (e.g., `jobs/op_01`) and optional user notes
 2. If `<job_folder>/refs/` is missing or empty, stop and ask the user to drop their reference images there first.
 3. Briefly note what reference images were detected (e.g., character angles, primary rifle, sidearm, backpack, or pose reference).
 
-## Step 2: Targeted Interview (Ask Only What Is Missing)
+## Step 2: Collect the Settings
+**Preferred: the browser form.** Run `python scripts/ui.py <job_folder> --notes "<the user's notes>"` in the background (project `.venv` Python if present). It opens a page with the questions below, a model picker for planner, image and critic with price hints, and it writes `<job_folder>/job_config.json`. Give the user the printed `UI:` URL, then wait for the process to exit. Its last line is `UI_RESULT {...}`:
+- `ran: true`: the user already ran the harness from the form. Do not run it again; go to the reporting part of Step 4 using the files in the job folder.
+- `saved: true, ran: false`: continue to Step 4 and run the harness.
+- `saved: false`: the user closed the form without saving. Ask what they want.
+
+**Fallback (no browser, SSH, or the form fails):** do the terminal interview below, then Step 3.
+
+### Terminal interview (ask only what is missing)
 Check the user's initial notes first. Only ask for details that were NOT already specified. Keep questions concise and grouped cleanly:
 
 1. **Pipeline:**
@@ -34,7 +42,7 @@ Check the user's initial notes first. Only ask for details that were NOT already
      - **Hardware / Add-ons:** Barrel length (e.g., `14-inch`, `20-inch`), sling color (or none), rubber recoil pad, optic/foregrip swaps, or platform architecture note (e.g., `bullpup AR`).
      - **If Pipeline D only:** Exact `weapon_name` (for `[Weapon Name] Platform` header) and exact `caliber` (e.g., `5.56x45mm`, `7.62x39mm`, `9mm`, `.45 ACP`).
 
-## Step 3: Write `job_config.json`
+## Step 3: Write `job_config.json` (terminal fallback only; the form does this itself)
 Save the finalized configuration to `<job_folder>/job_config.json` using this schema:
 ```json
 {
@@ -60,6 +68,8 @@ Save the finalized configuration to `<job_folder>/job_config.json` using this sc
   }
 }
 ```
+
+An optional `"models"` object overrides the models for this job, e.g. `{"planner": {"provider": "openrouter", "model": "google/gemma-4-26b-a4b-it:free", "thinking": "LOW"}, "image": {"model": "gemini-nano-banana-3"}}`. Stages are `planner`, `image`, `critic`; providers are `gemini` or `openrouter` (image: `gemini` only). Leave it out to use `.env`.
 
 *(Set `aspect_ratio` to `"3:2"` for Pipelines A/B and `"16:9"` for Pipelines C/D unless the user specifies otherwise.)*
 

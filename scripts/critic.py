@@ -6,7 +6,7 @@ from typing import Literal
 from google.genai import types
 from pydantic import BaseModel
 
-from utils import image_part, labeled_refs, load_json, model
+from utils import generate_json, image_part, labeled_refs, load_json
 
 
 class RuleResult(BaseModel):
@@ -77,9 +77,5 @@ def run_vision_critic(client, pipeline: str, reference_spec: dict,
         f"reference_spec:\n{json.dumps(reference_spec, indent=2)}",
         f"Rules:\n{json.dumps(rules, indent=2)}",
         *labeled_refs(ref_images), "CANDIDATE image:", image_part(candidate_path)]
-    resp = client.models.generate_content(
-        model=model("CRITIC_MODEL"), contents=contents,
-        config=types.GenerateContentConfig(response_mime_type="application/json",
-                                           response_schema=Verdict))
-    raw = Verdict.model_validate_json(resp.text).model_dump()
+    raw = Verdict.model_validate_json(generate_json(client, "critique", "critic", contents, Verdict)).model_dump()
     return finalize(raw, rules)

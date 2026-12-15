@@ -89,6 +89,7 @@ Model names live in `.env`, so you can swap one without touching code.
 | `scripts/planner.py` | PLAN stage. |
 | `scripts/generator.py` | ACT stage (first draw + surgical edits). |
 | `scripts/critic.py` | CRITIQUE stage + the deterministic severity logic. |
+| `scripts/ui.py`, `scripts/ui.html` | Local browser form: interview, per-job model choice, run button and live log. |
 | `scripts/harness.py` | The loop, config validation, exit codes, audit log. |
 | `scripts/test_harness_offline.py` | Tests that need no internet and cost nothing. |
 | `jobs/` | Your local work area. Git-ignored: refs and renders never get pushed. |
@@ -114,7 +115,7 @@ Model names live in `.env`, so you can swap one without touching code.
    - HARD (structural, e.g. cropped feet): editing rarely rescues it, so regenerate from scratch with a "previous failure memory" note.
 6. **A circuit breaker.** Max 3 attempts, then stop and show a human. Loops without a cap burn money forever.
 7. **An audit log.** Every attempt (prompt, verdict, image path) is saved, so you can see *why* something passed or failed.
-8. **Exit codes mean something.** `0` pass, `1` gave up after retries, `2` bad input, `3` out of API credits. Scripts and CI can react to them.
+8. **Exit codes mean something.** `0` pass, `1` gave up after retries, `2` bad input, `3` out of API credits. Each run also writes `usage.json` (tokens, images, estimated cost) and caches the plan so repeat runs don't pay for the planner twice. Scripts and CI can react to them.
 9. **Validate before spending.** The harness rejects a bad config (unknown pipeline, Pipeline D without a caliber) before any paid call.
 10. **`--dry-run`.** Runs only the planner so you can inspect the plan for almost nothing.
 

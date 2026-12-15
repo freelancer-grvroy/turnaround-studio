@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Plan -> Act -> Critique -> Refine loop.  Usage: python scripts/harness.py <job_folder> [--max-retries 3] [--dry-run]"""
 import argparse
+import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -47,6 +49,16 @@ def validate_config(cfg: dict) -> list[str]:
             for k in ("weapon_name", "caliber"):
                 if not ws.get(k):
                     errs.append(f"weapon_studio.{k} is required for pipeline D")
+    for stage, spec in (cfg.get("models") or {}).items():
+        if stage not in ("planner", "image", "critic") or not isinstance(spec, dict):
+            errs.append(f'models.{stage} must be planner, image or critic with an object value')
+            continue
+        provider = spec.get("provider", "gemini")
+        if provider not in ("gemini", "openrouter") or (stage == "image" and provider != "gemini"):
+            errs.append(f"models.{stage}.provider {provider!r} is not supported "
+                        f"({'gemini' if stage == 'image' else 'gemini or openrouter'})")
+        if spec.get("thinking") and str(spec["thinking"]).upper() not in utils.THINKING_LEVELS:
+            errs.append(f"models.{stage}.thinking must be one of {utils.THINKING_LEVELS}")
     return errs
 
 
@@ -57,7 +69,7 @@ def unknown_fields(spec, path="") -> list[str]:
     return [path.rstrip(".")] if isinstance(spec, str) and spec.strip().lower() == "unknown" else []
 
 
-CREDITS_MSG = "stopped: Gemini API credits are depleted (HTTP 402). Top up at https://ai.studio/projects and rerun."
+CREDITS_MSG = "stopped: API credits are depleted (HTTP 402). Top up (Gemini: https://ai.studio/projects, OpenRouter: openrouter.ai/credits) or pick a free model, then rerun."
 
 
 def best_attempt(log: list[dict]) -> dict:
@@ -68,7 +80,30 @@ def best_attempt(log: list[dict]) -> dict:
     return min(log, key=key)
 
 
-def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> int:
+def plan_key(cfg_path: Path, refs_dir: Path) -> str:
+    """Hash of everything the plan depends on; if it matches, reference_spec.json and prompt.txt are reused."""
+    h = hashlib.sha256()
+    for text in (cfg_path.read_text(encoding="utf-8"), planner.INSTRUCTIONS, utils.model("PLANNER_MODEL"),
+                 utils.setting("PLANNER_THINKING"), utils.setting("PLANNER_PROVIDER", "gemini"), (PROMPTS / "modules.yaml").read_text(encoding="utf-8"),
+                 (PROMPTS / "environments.yaml").read_text(encoding="utf-8")):
+        h.update(text.encode() + b"\0")
+    for p in sorted(refs_dir.iterdir()):
+        if p.suffix.lower() in utils.MIME:
+            h.update(p.name.encode() + b"\0" + p.read_bytes())
+    return h.hexdigest()
+
+
+def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None, replan: bool = False) -> int:
+    utils.USAGE.clear()
+    try:
+        return _run(job, max_retries, dry_run, client, replan)
+    finally:
+        utils.set_models(None)
+        if utils.USAGE:  # written on every exit: pass, retry limit, 402, dry run
+            utils.write_usage(Path(job) / "usage.json")
+
+
+def _run(job: Path, max_retries: int, dry_run: bool, client, replan: bool) -> int:
     job = Path(job)
     cfg_path = job / "job_config.json"
     if not cfg_path.is_file():
@@ -79,15 +114,23 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
     if problems:
         print("error: invalid job_config.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
+    utils.set_models(cfg.get("models"))
     refs = utils.load_ref_images(job / "refs")
     if not refs:
         print(f"error: no .png/.jpg/.jpeg/.webp images in {job / 'refs'}", file=sys.stderr)
         return 2
     client = client or utils.get_client()
 
-    spec, prompt = planner.build_spec_and_prompt(client, cfg, refs, PROMPTS)
-    (job / "reference_spec.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
-    (job / "prompt.txt").write_text(prompt, encoding="utf-8")
+    spec_p, prompt_p, key_p = job / "reference_spec.json", job / "prompt.txt", job / "plan.key"
+    key = plan_key(cfg_path, job / "refs")
+    if not replan and spec_p.is_file() and prompt_p.is_file() and key_p.is_file() and key_p.read_text() == key:
+        spec, prompt = json.loads(spec_p.read_text(encoding="utf-8")), prompt_p.read_text(encoding="utf-8")
+        print("plan: reused (refs, config, templates unchanged; edits to prompt.txt are used; --replan to redo)")
+    else:
+        spec, prompt = planner.build_spec_and_prompt(client, cfg, refs, PROMPTS)
+        spec_p.write_text(json.dumps(spec, indent=2), encoding="utf-8")
+        prompt_p.write_text(prompt, encoding="utf-8")
+        key_p.write_text(key)
     unknown = unknown_fields(spec)
     if unknown:
         print(f"warning: references do not show: {', '.join(unknown)} (add refs or the model will invent them)")
@@ -107,8 +150,8 @@ def run(job: Path, max_retries: int = 3, dry_run: bool = False, client=None) -> 
                 used = generator.locked_delta_prompt(verdict["failed_deltas"])
                 generator.generate_surgical_edit(client, prev, refs, verdict["failed_deltas"], ratio, out)
             verdict = critic.run_vision_critic(client, pipeline, spec, refs, out, PROMPTS, cfg)
-        except genai_errors.ClientError as e:
-            if e.code != 402:
+        except Exception as e:
+            if not utils.is_out_of_credits(e):
                 raise
             print(CREDITS_MSG, file=sys.stderr)
             code = 3
@@ -142,11 +185,12 @@ def main() -> None:
     ap.add_argument("job_folder", type=Path, help="e.g. jobs/op_01 (needs job_config.json and refs/)")
     ap.add_argument("--max-retries", type=int, default=3)
     ap.add_argument("--dry-run", action="store_true", help="plan only: print spec + prompt, no image generation")
+    ap.add_argument("--replan", action="store_true", help="ignore the cached plan and call the planner again")
     a = ap.parse_args()
     try:
-        code = run(a.job_folder, a.max_retries, a.dry_run)
-    except genai_errors.ClientError as e:  # planner stage; mid-loop 402s are handled inside run()
-        if e.code != 402:
+        code = run(a.job_folder, a.max_retries, a.dry_run, replan=a.replan)
+    except Exception as e:  # planner stage; mid-loop 402s are handled inside run()
+        if not utils.is_out_of_credits(e):
             raise
         print(CREDITS_MSG, file=sys.stderr)
         code = 3

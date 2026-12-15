@@ -41,6 +41,10 @@ Open `.env` and paste your `GEMINI_API_KEY`.
 *(If your CLI does not auto-complete slash commands, type: `Run the turnaround skill on jobs/op_01`.)*
 4. Answer the quick interview questions. The harness will generate `reference_spec.json`, run up to 3 automated critique/edit iterations, and save `final.png` + `audit_log.json`.
 
+**Browser form:** `/turnaround` opens a local page (`python scripts/ui.py jobs/op_01`) with the interview questions, a model picker for planner, image and critic with price hints, and Run buttons with a live log. It listens on 127.0.0.1 only. Use `--no-browser` to just print the URL. If it cannot open, the skill falls back to terminal questions.
+
+**Models:** set them per job in the form (saved as `models` in `job_config.json`) or globally in `.env`. Planner and critic can use free OpenRouter models (`OPENROUTER_API_KEY`, 50 requests a day on free models, and prompts may be retained by some providers); images use Gemini models only. Models marked untested in the form have not been run in this repo, so compare a render before relying on one.
+
 ### 4. Fallback Mode (No AI CLI)
 Place a `job_config.json` inside `jobs/op_01/` and run the harness directly:
 ```bash
@@ -87,4 +91,4 @@ python scripts/harness.py jobs/op_01 --dry-run   # planner only: inspect referen
 python scripts/harness.py jobs/op_01             # full Plan -> Act -> Critique -> Refine loop
 ```
 
-**Outputs** in `jobs/op_01/`: `reference_spec.json`, `prompt.txt`, `v1.png`..`vN.png`, `audit_log.json`, and `final.png` on pass, `best.png` (the closest attempt) when it does not. Exit codes: `0` pass, `1` retry limit hit (review `best.png`), `2` bad config or missing refs, `3` API credits depleted.
+**Outputs** in `jobs/op_01/`: `reference_spec.json`, `prompt.txt`, `v1.png`..`vN.png`, `audit_log.json`, and `usage.json` (calls, tokens incl. thinking, images and an estimated cost), `plan.key`, `final.png` on pass, `best.png` (the closest attempt) when it does not. The plan is cached: rerunning with unchanged refs, config and templates skips the planner (so the prompt you checked in a dry run is the one used, and hand edits to `prompt.txt` are kept); `--replan` forces a new one. Exit codes: `0` pass, `1` retry limit hit (review `best.png`), `2` bad config or missing refs, `3` API credits depleted.
