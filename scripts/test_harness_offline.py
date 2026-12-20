@@ -248,6 +248,27 @@ class BoomClient:
 try: utils.generate(BoomClient, "critique", model="m", contents=[]); raise AssertionError("expected ValueError")
 except ValueError: pass
 
+# Pipeline C grounding rule follows the job's grounding setting
+cj = lambda g: [r for r in critic.load_rules("C", harness.PROMPTS, {"weapon_studio": {"grounding": g}}) if r["id"] == "clean_extraction_and_grounding"][0]["rule"]
+assert "was requested, so it must be present" in cj("bipod") and "A bipod is a FAIL" in cj("grip_and_mag")
+assert "hallucinated bipods" not in cj("bipod") + cj("grip_and_mag")
+base = [r for r in critic.load_rules("C", harness.PROMPTS, {}) if r["id"] == "clean_extraction_and_grounding"][0]["rule"]
+assert cj("pose_matched") == base                                                   # other groundings keep the default text
+
+# a critic verdict that skips rules is retried once; a second incomplete verdict is kept (finalize marks the gaps FAIL)
+calls = []
+def flaky_json(client, stage, role, contents, schema=None):
+    calls.append(1)
+    return json.dumps(vd("PASS", "PASS", None) if len(calls) == 1 else vd("PASS", "PASS", "PASS"))
+with mock.patch.object(critic, "generate_json", flaky_json), mock.patch.object(critic, "load_rules", return_value=rules3):
+    out = critic.run_vision_critic(None, "A", {}, [], png, Path("."), {})
+assert len(calls) == 2 and out["all_passed"]
+calls.clear()
+always = lambda *a, **k: (calls.append(1), json.dumps(vd("PASS", "PASS", None)))[1]
+with mock.patch.object(critic, "generate_json", always), mock.patch.object(critic, "load_rules", return_value=rules3):
+    out = critic.run_vision_critic(None, "A", {}, [], png, Path("."), {})
+assert len(calls) == 2 and not out["all_passed"] and out["results"][2]["note"] == "not evaluated by critic"
+
 # per-job models: overrides win over env, validation, OpenRouter adapter (mocked network), 402 on any provider
 import base64, io, urllib.error
 utils.set_models({"planner": {"provider": "openrouter", "model": "x/y:free", "thinking": "low"}})

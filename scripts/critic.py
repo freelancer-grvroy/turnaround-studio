@@ -54,6 +54,16 @@ PARITY = {
 }
 
 
+# Pipeline C: the grounding the job asked for decides whether a bipod belongs in the picture.
+NO_PROPS = "No hands, operators, cases or UI icons remain anywhere in the frame. "
+GROUNDING = {
+    "bipod": NO_PROPS + "The weapon rests on its deployed bipod, which was requested, so it must be present with both legs "
+             "touching the floor and a contact shadow; nothing else supports it.",
+    "grip_and_mag": NO_PROPS + "The weapon is supported only by its pistol grip and magazine base, with a contact shadow "
+                    "under the contact points. It does not float. A bipod is a FAIL unless the references show one.",
+}
+
+
 def load_rules(pipeline: str, prompts_dir: Path, job_config: dict | None = None) -> list[dict]:
     job = job_config or {}
     rules = load_json(Path(prompts_dir) / "critic_checklists.json")[pipeline.upper()]
@@ -62,6 +72,9 @@ def load_rules(pipeline: str, prompts_dir: Path, job_config: dict | None = None)
         if not job.get("include_front_sling"):
             text += " No front sling strap."
         rules = [{**r, "rule": text} if r["id"] == "dual_view_weapon_parity" else r for r in rules]
+    ground = GROUNDING.get((job.get("weapon_studio") or {}).get("grounding"))
+    if ground:
+        rules = [{**r, "rule": ground} if r["id"] == "clean_extraction_and_grounding" else r for r in rules]
     return rules + job.get("extra_critic_rules", [])  # per-job rules, e.g. suppressor length
 
 
@@ -112,7 +125,11 @@ def run_vision_critic(client, pipeline: str, reference_spec: dict,
         f"Rules:\n{json.dumps(rules, indent=2)}",
         *labeled_refs(ref_images), "CANDIDATE image:", image_part(candidate_path)]
     def one(_):
-        return Verdict.model_validate_json(generate_json(client, "critique", "critic", contents, Verdict)).model_dump()
+        for _try in range(2):  # a verdict that skips rules is a glitch, not a failure: ask once more
+            v = Verdict.model_validate_json(generate_json(client, "critique", "critic", contents, Verdict)).model_dump()
+            if {r["id"] for r in rules} <= {r["id"] for r in v["results"]}:
+                break
+        return v
 
     votes = critic_votes()
     if votes == 1:
