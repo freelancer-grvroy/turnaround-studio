@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import critic, generator, harness, planner, utils  # noqa: E402,F401
 from PIL import Image  # noqa: E402
 
+utils.SPEND_LOG = Path(tempfile.mkdtemp()) / "spend.jsonl"  # never touch the real jobs/.spend.jsonl
+
 P = utils.ROOT / "prompts"
 rules = utils.load_json(P / "critic_checklists.json")
 assert set(rules) == {"A", "B", "C", "D"}
@@ -123,12 +125,135 @@ with tempfile.TemporaryDirectory() as d:
     assert (job / "best.png").is_file() and not (job / "final.png").exists()
     assert json.loads((job / "usage.json").read_text())["images"] == 1  # usage is written even when a run stops
 
+# critic provider down on the first attempt: exit 4, the ungraded render is kept as best.png
+with tempfile.TemporaryDirectory() as d:
+    job = Path(d); (job / "refs").mkdir()
+    Image.new("RGB", (4, 4)).save(job / "refs" / "a.png")
+    (job / "job_config.json").write_text(json.dumps({"pipeline": "A"}))
+    def gen_ok(client, *a):
+        utils.record_usage("act", "gemini-3-pro-image", img_resp)
+        return fake_gen(client, *a)
+    with mock.patch.object(planner, "build_spec_and_prompt", return_value=({"k": 1}, "PROMPT")), \
+         mock.patch.object(generator, "generate_initial", side_effect=gen_ok), \
+         mock.patch.object(critic, "run_vision_critic", side_effect=utils.ProviderUnavailable("all free models down")):
+        assert harness.run(job, 3, client=object()) == 4
+    assert (job / "best.png").is_file() and not (job / "final.png").exists()
+
+# daily budget cap: off when unset; blocks at the cap; stops mid-run (exit 5) and keeps the best attempt
+import datetime
+utils.USAGE.clear()
+utils.check_budget()                                                              # no DAILY_BUDGET_USD: never raises
+os.environ["DAILY_BUDGET_USD"] = "0.20"
+utils.SPEND_LOG.write_text(json.dumps({"date": datetime.date.today().isoformat(), "cost_usd": 0.15}) + "\n"
+                           + json.dumps({"date": "2001-01-01", "cost_usd": 99}) + "\nnot json\n")
+utils.check_budget()                                                              # 0.15 < 0.20; old days and torn lines ignored
+utils.SPEND_LOG.write_text(json.dumps({"date": datetime.date.today().isoformat(), "cost_usd": 0.20}) + "\n")
+try: utils.check_budget(); raise AssertionError("expected BudgetExceeded")
+except utils.BudgetExceeded: pass
+utils.SPEND_LOG.unlink()
+os.environ["DAILY_BUDGET_USD"] = "0.10"
+with tempfile.TemporaryDirectory() as d:
+    job = Path(d); (job / "refs").mkdir()
+    Image.new("RGB", (4, 4)).save(job / "refs" / "a.png")
+    (job / "job_config.json").write_text(json.dumps({"pipeline": "A"}))
+    def gen_costly(client, *a):
+        utils.record_usage("act", "gemini-3-pro-image", img_resp)                 # ~$0.14 > the cap
+        return fake_gen(client, *a)
+    with mock.patch.object(planner, "build_spec_and_prompt", return_value=({"k": 1}, "PROMPT")), \
+         mock.patch.object(generator, "generate_initial", side_effect=gen_costly), \
+         mock.patch.object(generator, "generate_surgical_edit", side_effect=gen_costly), \
+         mock.patch.object(critic, "run_vision_critic", side_effect=lambda *a: critic.finalize(hard, A)):
+        assert harness.run(job, 3, client=object()) == 5
+    assert (job / "best.png").is_file() and not (job / "v2.png").exists()
+    assert json.loads(utils.SPEND_LOG.read_text().splitlines()[-1])["images"] == 1   # the run was logged
+    assert harness.run(job, 3, client=object()) == 5                                  # today's log alone now blocks a new run
+os.environ["DAILY_BUDGET_USD"] = "abc"
+try: utils.check_budget(); raise AssertionError("expected SystemExit")
+except SystemExit: pass
+del os.environ["DAILY_BUDGET_USD"]
+
+# critic eval: missed vs caught vs false alarms against labels
+import eval_critic
+with tempfile.TemporaryDirectory() as d:
+    root = Path(d); job = root / "j"; (job / "refs").mkdir(parents=True)
+    Image.new("RGB", (4, 4)).save(job / "refs" / "a.png"); Image.new("RGB", (4, 4)).save(job / "bad.png")
+    (job / "job_config.json").write_text(json.dumps({"pipeline": "A"})); (job / "reference_spec.json").write_text("{}")
+    (root / "labels.json").write_text(json.dumps({"cases": [
+        {"job": "j", "image": "bad.png", "expect_fail": ["backpack_present", "face_covering"]}]}))
+    def fake_critic(client, pipe, spec, refs, path, prompts, cfg):
+        res = [{"id": "backpack_present", "severity": "HARD", "status": "FAIL", "note": ""},
+               {"id": "face_covering", "severity": "HARD", "status": "PASS", "note": ""},
+               {"id": "gear_physics", "severity": "SOFT", "status": "FAIL", "note": ""}]
+        return {"results": res}
+    with mock.patch.object(critic, "run_vision_critic", side_effect=fake_critic):
+        r = eval_critic.evaluate(root / "labels.json", object(), repeat=2)
+    assert (r["expected_fails"], r["caught"], r["false_alarms"]) == (4, 2, 2)
+    assert r["rows"][0] == {"case": "j/bad.png", "missed": ["face_covering"], "false_alarm": ["gear_physics"], "caught": ["backpack_present"],
+                         "notes": {"gear_physics": ""}, "saw": {"face_covering": ""}}
+
+# critic majority vote: 2 of 3 fail => FAIL; a lone flag is outvoted; omitted rule is a FAIL vote; votes validated
+rules3 = [{"id": "a", "severity": "HARD", "rule": "x"}, {"id": "b", "severity": "SOFT", "rule": "y"}, {"id": "c", "severity": "SOFT", "rule": "z"}]
+def vd(a, b, c, deltas=()):
+    return {"all_passed": False, "severity": "SOFT", "failed_deltas": list(deltas),
+            "results": [{"id": i, "severity": "SOFT", "status": s, "note": f"note {i}"} for i, s in zip("abc", (a, b, c)) if s]}
+m = critic.merge_votes([vd("FAIL", "PASS", "PASS", ["fix a"]), vd("FAIL", "FAIL", "PASS"), vd("PASS", "PASS", "PASS")], rules3)
+assert [r["status"] for r in m["results"]] == ["FAIL", "PASS", "PASS"] and m["failed_deltas"] == ["fix a"]  # a: 2 of 3; b: lone flag
+m = critic.merge_votes([vd("FAIL", "FAIL", "PASS", ["fix ab"]), vd("FAIL", "PASS", "FAIL", ["fix ac"]), vd("PASS", "PASS", "PASS")], rules3)
+assert [r["status"] for r in m["results"]] == ["FAIL", "PASS", "PASS"] and m["failed_deltas"] == []     # no critic matches: notes build the fix
+assert m["results"][0]["severity"] == "HARD" and m["results"][0]["note"] == "note a"
+m = critic.merge_votes([vd("FAIL", "PASS", "PASS", ["fix a"]), vd("FAIL", "PASS", "PASS", ["other"]), vd("PASS", "PASS", "PASS")], rules3)
+assert m["failed_deltas"] == ["fix a"]                                                               # fix text from an agreeing critic
+m = critic.merge_votes([vd("PASS", "PASS", None), vd("PASS", "PASS", None), vd("PASS", "PASS", "PASS")], rules3)
+assert m["results"][2]["status"] == "FAIL"                                                           # omitted twice = FAIL
+assert critic.merge_votes([vd("PASS", "PASS", "PASS")] * 3, rules3)["all_passed"]
+queue = [vd("FAIL", "PASS", "PASS"), vd("FAIL", "PASS", "PASS"), vd("PASS", "PASS", "PASS")]
+png = Path(tempfile.mkdtemp()) / "c.png"; Image.new("RGB", (4, 4)).save(png)
+def fake_json(client, stage, role, contents, schema=None): return json.dumps(queue.pop())
+os.environ["CRITIC_VOTES"] = "3"
+with mock.patch.object(critic, "generate_json", fake_json), mock.patch.object(critic, "load_rules", return_value=rules3):
+    out = critic.run_vision_critic(None, "A", {}, [], png, Path("."), {})
+    assert not queue and not out["all_passed"] and out["severity"] == "HARD" and out["results"][0]["status"] == "FAIL"
+os.environ["CRITIC_VOTES"] = "2"
+try: critic.critic_votes(); raise AssertionError("expected SystemExit")
+except SystemExit: pass
+del os.environ["CRITIC_VOTES"]
+assert critic.critic_votes() == 1
+utils.set_models({"critic": {"votes": 3}}); assert critic.critic_votes() == 3; utils.set_models(None)
+assert harness.validate_config({"pipeline": "A", "models": {"critic": {"votes": 2}}})
+assert harness.validate_config({"pipeline": "A", "models": {"planner": {"votes": 3}}})
+assert harness.validate_config({"pipeline": "A", "models": {"critic": {"votes": 3}}}) == []
+
+# describe-then-judge: the model must be asked for `observation` before `status`; votes keep the observation
+props = list(critic.RuleResult.model_json_schema()["properties"])
+assert props.index("observation") < props.index("status")
+m = critic.merge_votes([{"all_passed": False, "severity": "SOFT", "failed_deltas": [],
+                         "results": [{"id": "a", "observation": "curved mag", "severity": "HARD", "status": "FAIL", "note": "n"},
+                                     {"id": "b", "observation": "2 pouches", "severity": "SOFT", "status": "PASS", "note": ""},
+                                     {"id": "c", "observation": "ok", "severity": "SOFT", "status": "PASS", "note": ""}]}], rules3)
+assert [r["observation"] for r in m["results"]] == ["curved mag", "2 pouches", "ok"]
+
+# a hung Gemini call becomes ProviderUnavailable (exit 4), not a hang or a traceback
+class TimeoutException(Exception): pass
+class ReadTimeout(TimeoutException): pass
+class HangClient:
+    class models:
+        @staticmethod
+        def generate_content(**kw): raise ReadTimeout("slow")
+try: utils.generate(HangClient, "critique", model="m", contents=[]); raise AssertionError("expected ProviderUnavailable")
+except utils.ProviderUnavailable as e: assert "180s" in str(e)
+class BoomClient:
+    class models:
+        @staticmethod
+        def generate_content(**kw): raise ValueError("other errors still propagate")
+try: utils.generate(BoomClient, "critique", model="m", contents=[]); raise AssertionError("expected ValueError")
+except ValueError: pass
+
 # per-job models: overrides win over env, validation, OpenRouter adapter (mocked network), 402 on any provider
 import base64, io, urllib.error
 utils.set_models({"planner": {"provider": "openrouter", "model": "x/y:free", "thinking": "low"}})
 assert utils.model("PLANNER_MODEL") == "x/y:free" and utils.setting("PLANNER_PROVIDER") == "openrouter"
 assert utils.thinking_config("PLANNER_THINKING").thinking_level == "LOW"
-assert utils.model("CRITIC_MODEL") == "gemini-3.5-flash-lite"                      # other stages untouched
+assert utils.model("CRITIC_MODEL") == (os.getenv("CRITIC_MODEL") or "gemini-3.6-flash")   # other stages untouched
 utils.set_models(None)
 assert utils.model("PLANNER_MODEL") == "gemini-4-neon" and utils.setting("PLANNER_PROVIDER", "gemini") == "gemini"
 assert harness.validate_config({"pipeline": "A", "models": {"image": {"provider": "openrouter"}}})   # image: gemini only
@@ -161,6 +286,24 @@ with mock.patch("urllib.request.urlopen", http402):
     try: utils._openrouter_json("plan", "a/b", ["x"], None); raise AssertionError("expected CreditsDepleted")
     except utils.CreditsDepleted: pass
 assert utils.is_out_of_credits(utils.CreditsDepleted("x")) and not utils.is_out_of_credits(ValueError("x"))
+# fallback chain: first model 503s, second returns invalid JSON twice, third answers; all down -> ProviderUnavailable
+utils.OPENROUTER_BACKOFF = (0, 0, 0)
+def chain_urlopen(req, timeout=0):
+    m = json.loads(req.data)["model"]
+    if m == "a/one:free":
+        raise urllib.error.HTTPError(req.full_url, 503, "down", {}, io.BytesIO(b"{}"))
+    reply = "not json" if m == "b/two:free" else '{"ok": 1}'
+    return FakeHTTP(json.dumps({"choices": [{"message": {"content": reply}}], "usage": {}}).encode())
+utils.set_models({"critic": {"provider": "openrouter", "model": "a/one:free", "fallbacks": ["b/two:free", "c/three:free"]}})
+with mock.patch("urllib.request.urlopen", chain_urlopen):
+    assert json.loads(utils.generate_json(None, "critique", "critic", ["x"])) == {"ok": 1}
+    assert [r["model"] for r in utils.USAGE[-3:]] == ["b/two:free", "b/two:free", "c/three:free"]   # 2 tries on bad JSON
+utils.set_models({"critic": {"provider": "openrouter", "model": "a/one:free", "fallbacks": ["a/one:free"]}})
+with mock.patch("urllib.request.urlopen", chain_urlopen):
+    try: utils.generate_json(None, "critique", "critic", ["x"]); raise AssertionError("expected ProviderUnavailable")
+    except utils.ProviderUnavailable as e: assert "a/one:free" in str(e)
+utils.set_models(None)
+assert harness.validate_config({"pipeline": "A", "models": {"critic": {"fallbacks": "x"}}})
 del os.environ["OPENROUTER_API_KEY"]
 
 # browser form: token + host checks, state, save/merge, path traversal, run + log streaming (fake harness command)

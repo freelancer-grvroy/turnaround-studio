@@ -1,16 +1,18 @@
 """CRITIQUE stage: vision critic with deterministic severity."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 
 from google.genai import types
 from pydantic import BaseModel
 
-from utils import generate_json, image_part, labeled_refs, load_json
+from utils import generate_json, image_part, labeled_refs, load_json, setting
 
 
 class RuleResult(BaseModel):
     id: str
+    observation: str = ""  # field order matters: the model writes what it sees BEFORE it decides the status
     severity: Literal["HARD", "SOFT"]
     status: Literal["PASS", "FAIL"]
     note: str = ""
@@ -63,19 +65,57 @@ def load_rules(pipeline: str, prompts_dir: Path, job_config: dict | None = None)
     return rules + job.get("extra_critic_rules", [])  # per-job rules, e.g. suppressor length
 
 
+def critic_votes() -> int:
+    raw = setting("CRITIC_VOTES", "1")
+    if not raw.isdigit() or int(raw) not in (1, 3, 5):
+        raise SystemExit(f"CRITIC_VOTES must be 1, 3 or 5, got {raw!r}")
+    return int(raw)
+
+
+def merge_votes(verdicts: list[dict], rules: list[dict]) -> dict:
+    """Majority vote per rule: FAIL only if more than half of the verdicts fail it (an omitted rule is a FAIL vote)."""
+    n, results, fail_sets = len(verdicts), [], []
+    for v in verdicts:
+        by_id = {r["id"]: r for r in v["results"]}
+        fail_sets.append({r["id"] for r in rules if by_id.get(r["id"], {}).get("status", "FAIL") == "FAIL"})
+    consensus = {r["id"] for r in rules if sum(r["id"] in f for f in fail_sets) * 2 > n}
+    for rule in rules:
+        rid = rule["id"]
+        if rid in consensus:
+            notes = [x["note"] for v in verdicts for x in v["results"] if x["id"] == rid and x["status"] == "FAIL" and x["note"]]
+            results.append({"id": rid, "severity": rule["severity"], "status": "FAIL", "note": notes[0] if notes else ""})
+        else:
+            results.append({"id": rid, "severity": rule["severity"], "status": "PASS", "note": ""})
+        results[-1]["observation"] = next((x.get("observation", "") for v in verdicts for x in v["results"]
+                                           if x["id"] == rid and (x["status"] == "FAIL") == (rid in consensus)), "")
+    same = next((v for v, f in zip(verdicts, fail_sets) if f == consensus), None)  # its fix text matches the verdict
+    deltas = list(same["failed_deltas"]) if same else []
+    return {"all_passed": not consensus, "severity": "NONE", "results": results, "failed_deltas": deltas}
+
+
 def run_vision_critic(client, pipeline: str, reference_spec: dict,
                       ref_images: list[tuple[str, types.Part]], candidate_path: Path,
                       prompts_dir: Path, job_config: dict | None = None) -> dict:
     rules = load_rules(pipeline, prompts_dir, job_config)
     contents = [
         "You are a strict visual QA critic. Judge the CANDIDATE image against each rule below and the reference_spec. "
-        "For every rule return status PASS or FAIL (note: concise reason if FAIL). Put specific, actionable "
-        "fix instructions for failures in failed_deltas. Judge only what is visible.",
+        "For every rule, FIRST write `observation`: literally what is visible in the CANDIDATE for that rule "
+        "(counts, shapes, sides, positions, what is hidden) and what the reference images and reference_spec show for "
+        "the same thing. THEN set status by comparing the two: if the observation shows any difference the rule "
+        "asks about (for example a curved magazine where the reference is straight, or 0 visible items where the "
+        "reference shows 3), the status is FAIL. Never write PASS without an observation. For failures also put a "
+        "concise reason in note and specific, actionable fix instructions in failed_deltas. Judge only what is visible.",
         "Requested job settings (the camera angle/perspective here is binding; a candidate that copies the reference's "
         "own angle instead of the requested one FAILS the camera rule unless perspective is pose_matched):\n"
         f"{json.dumps(job_config or {}, indent=2)}",
         f"reference_spec:\n{json.dumps(reference_spec, indent=2)}",
         f"Rules:\n{json.dumps(rules, indent=2)}",
         *labeled_refs(ref_images), "CANDIDATE image:", image_part(candidate_path)]
-    raw = Verdict.model_validate_json(generate_json(client, "critique", "critic", contents, Verdict)).model_dump()
-    return finalize(raw, rules)
+    def one(_):
+        return Verdict.model_validate_json(generate_json(client, "critique", "critic", contents, Verdict)).model_dump()
+
+    votes = critic_votes()
+    if votes == 1:
+        return finalize(one(0), rules)
+    with ThreadPoolExecutor(votes) as pool:  # the calls are independent, so run them side by side
+        return finalize(merge_votes(list(pool.map(one, range(votes))), rules), rules)

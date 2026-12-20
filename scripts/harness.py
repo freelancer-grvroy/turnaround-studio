@@ -57,6 +57,11 @@ def validate_config(cfg: dict) -> list[str]:
         if provider not in ("gemini", "openrouter") or (stage == "image" and provider != "gemini"):
             errs.append(f"models.{stage}.provider {provider!r} is not supported "
                         f"({'gemini' if stage == 'image' else 'gemini or openrouter'})")
+        if spec.get("votes") is not None and (stage != "critic" or spec["votes"] not in (1, 3, 5)):
+            errs.append("models.critic.votes must be 1, 3 or 5 (and only applies to the critic)")
+        if spec.get("fallbacks") is not None and not (isinstance(spec["fallbacks"], list)
+                                                       and all(isinstance(m, str) for m in spec["fallbacks"])):
+            errs.append(f"models.{stage}.fallbacks must be a list of model ids")
         if spec.get("thinking") and str(spec["thinking"]).upper() not in utils.THINKING_LEVELS:
             errs.append(f"models.{stage}.thinking must be one of {utils.THINKING_LEVELS}")
     return errs
@@ -69,6 +74,8 @@ def unknown_fields(spec, path="") -> list[str]:
     return [path.rstrip(".")] if isinstance(spec, str) and spec.strip().lower() == "unknown" else []
 
 
+PROVIDER_MSG = "stopped: the model provider is unavailable ({}). Rerun later, or pick another model in the form."
+BUDGET_MSG = "stopped: {}. Raise DAILY_BUDGET_USD in .env or wait until tomorrow."
 CREDITS_MSG = "stopped: API credits are depleted (HTTP 402). Top up (Gemini: https://ai.studio/projects, OpenRouter: openrouter.ai/credits) or pick a free model, then rerun."
 
 
@@ -115,6 +122,11 @@ def _run(job: Path, max_retries: int, dry_run: bool, client, replan: bool) -> in
         print("error: invalid job_config.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
     utils.set_models(cfg.get("models"))
+    try:
+        utils.check_budget()
+    except utils.BudgetExceeded as e:
+        print(BUDGET_MSG.format(e), file=sys.stderr)
+        return 5
     refs = utils.load_ref_images(job / "refs")
     if not refs:
         print(f"error: no .png/.jpg/.jpeg/.webp images in {job / 'refs'}", file=sys.stderr)
@@ -139,10 +151,11 @@ def _run(job: Path, max_retries: int, dry_run: bool, client, replan: bool) -> in
         return 0
 
     pipeline, ratio = cfg["pipeline"].upper(), aspect_ratio(cfg)
-    log, verdict, prev, memory, code = [], None, None, "", 1
+    log, verdict, prev, memory, code, out = [], None, None, "", 1, None
     for n in range(1, max_retries + 1):
         out = job / f"v{n}.png"
         try:
+            utils.check_budget()
             if prev is None or verdict["severity"] == "HARD":
                 used = prompt + memory
                 generator.generate_initial(client, used, refs, ratio, out)
@@ -151,10 +164,17 @@ def _run(job: Path, max_retries: int, dry_run: bool, client, replan: bool) -> in
                 generator.generate_surgical_edit(client, prev, refs, verdict["failed_deltas"], ratio, out)
             verdict = critic.run_vision_critic(client, pipeline, spec, refs, out, PROMPTS, cfg)
         except Exception as e:
-            if not utils.is_out_of_credits(e):
+            if utils.is_out_of_credits(e):
+                print(CREDITS_MSG, file=sys.stderr)
+                code = 3
+            elif isinstance(e, utils.ProviderUnavailable):
+                print(PROVIDER_MSG.format(e), file=sys.stderr)
+                code = 4
+            elif isinstance(e, utils.BudgetExceeded):
+                print(BUDGET_MSG.format(e), file=sys.stderr)
+                code = 5
+            else:
                 raise
-            print(CREDITS_MSG, file=sys.stderr)
-            code = 3
             break
         log.append({"attempt": n, "prompt_or_delta": used, "verdict": verdict, "image": str(out)})
         (job / "audit_log.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
@@ -169,10 +189,13 @@ def _run(job: Path, max_retries: int, dry_run: bool, client, replan: bool) -> in
                      "\n".join(f"- {d}" for d in verdict["failed_deltas"])
 
     if not log:
+        if code in (3, 4, 5) and out is not None and out.exists():  # rendered but never graded
+            shutil.copyfile(out, job / "best.png")
+            print(f"The last render was not graded; saved for review: {job / 'best.png'}")
         return code
     best = best_attempt(log)
     shutil.copyfile(best["image"], job / "best.png")
-    print(f"{'STOPPED' if code == 3 else 'FAILED'} after {len(log)} attempt(s). Failed checks on the best attempt (v{best['attempt']}):")
+    print(f"{'STOPPED' if code in (3, 4, 5) else 'FAILED'} after {len(log)} attempt(s). Failed checks on the best attempt (v{best['attempt']}):")
     for r in best["verdict"]["results"]:
         if r["status"] == "FAIL":
             print(f"  [{r['severity']}] {r['id']}: {r['note']}")
@@ -189,11 +212,15 @@ def main() -> None:
     a = ap.parse_args()
     try:
         code = run(a.job_folder, a.max_retries, a.dry_run, replan=a.replan)
-    except Exception as e:  # planner stage; mid-loop 402s are handled inside run()
-        if not utils.is_out_of_credits(e):
+    except Exception as e:  # planner stage; mid-loop errors are handled inside run()
+        if utils.is_out_of_credits(e):
+            print(CREDITS_MSG, file=sys.stderr)
+            code = 3
+        elif isinstance(e, utils.ProviderUnavailable):
+            print(PROVIDER_MSG.format(e), file=sys.stderr)
+            code = 4
+        else:
             raise
-        print(CREDITS_MSG, file=sys.stderr)
-        code = 3
     sys.exit(code)
 
 

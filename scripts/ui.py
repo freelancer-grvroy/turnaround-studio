@@ -27,21 +27,20 @@ IMG = re.compile(r"^(v\d+|final|best)\.png$")
 # Config keys the form owns; anything else in job_config.json (e.g. extra_critic_rules) is kept as is.
 EDITABLE = {"pipeline", "aspect_ratio", "custom_notes", "strip_items", "style_anchor", "environment", "weapon_mode",
             "include_front_sling", "holster_side", "sidearm_suppressor", "weapon_studio", "models"}
-STYLES = ["Ghost Recon Breakpoint", "COD Modern Warfare", "Tom Clancy's Splinter Cell", "Rise of the Tomb Raider",
-          "The Division"]
+STYLES = ["modern tactical military realism", "gritty stealth thriller", "cold-weather special operations realism",
+          "survival-adventure realism", "urban tactical realism"]  # free text is accepted too
 # shortcut: hand-kept list from the 2026-12 research; "tested" marks models this repo has run. Free text is allowed too.
 CATALOG = {
-    "planner": [("gemini", "gemini-4-neon", True), ("gemini", "gemini-3.5-flash", False),
-                ("gemini", "gemini-3.5-flash-lite", False),
+    "planner": [("gemini", "gemini-4-neon", True), ("gemini", "gemini-3.6-flash", False),
                 ("openrouter", "nvidia/nemotron-3.5-super-vl:free", False),
+                ("openrouter", "google/gemma-4-31b-it:free", False),
                 ("openrouter", "google/gemma-4-26b-a4b-it:free", False),
-                ("openrouter", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", False),
                 ("openrouter", "openrouter/free", False)],
     "image": [("gemini", "gemini-3-pro-image", True), ("gemini", "gemini-nano-banana-3", False),
               ("gemini", "gemini-3.1-flash-image", False), ("gemini", "gemini-3.1-flash-lite-image", False)],
 }
-CATALOG["critic"] = [("gemini", "gemini-3.5-flash-lite", True)] + [m for m in CATALOG["planner"]
-                                                                  if m[1] != "gemini-3.5-flash-lite"]
+CATALOG["critic"] = [("gemini", "gemini-3.6-flash", True)] + [m for m in CATALOG["planner"]
+                                                              if m[1] != "gemini-3.6-flash"]
 
 
 class Session:

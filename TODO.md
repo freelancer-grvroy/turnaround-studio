@@ -4,6 +4,7 @@ One item a day. Tick the box when done. Suggested order is the numbering within 
 
 ## Quality and reliability (start here)
 - [ ] **Critic stress test:** run the critic on deliberately bad images (missing suppressor, wrong angle, cropped muzzle). If flash-lite passes any, switch `CRITIC_MODEL` to a stronger model.
+  - Started: `scripts/eval_critic.py jobs/critic_labels.json --repeat 3` grades labelled saved renders and reports missed failures and false alarms. First result (3 renders of one job, 9 gradings, `gemini-3.5-flash-lite`): 21/21 known failures caught, 3 false alarms, and the verdict flips between repeats. `CRITIC_VOTES=3` majority voting is built but did not help (still 3 false alarms, same two rules), so the errors are systematic, not random. Describe-then-judge (the critic writes an `observation` per rule before its verdict) plus `gemini-3.6-flash` (default critic now; `gemini-3.5-flash` is deprecated and routed to it; flash-lite degenerates on the new prompt) lifted the catch rate to 24/27 on the first labelled set with no real false alarms; the remaining miss was `chest_pouches` on `final.png` (the critic claimed three pouches); rewriting that rule so the critic must count chest pouches and ignore belt pouches or ones hidden behind the rifle fixed it (29/30, 0 false alarms), but the rule was tuned on the same render it is scored on, so this needs unseen renders to confirm. Rule-writing lesson: ask for a count, say what does not count. The generic Pipeline A `primary_weapon_fidelity` rule was rewritten the same way (component by component, 'candidate vs reference'): 30/30, 0 false alarms, again on the same 3 renders. Pipelines C and D rules are still the old one-line style. Before that change, a stronger model alone did not fix it: both models catch the gross defects (missing backpack, skull mask) but miss subtle ones (curved vs straight magazine, hidden chest pouches in a render that looked fine to a human: flash caught them in 3 of 12 gradings, flash-lite in 0). Next: describe-then-judge (the critic writes what it sees per rule before deciding), more labelled cases (Pipeline C: tilt, bipod, floating weapon).
 - [ ] **Pipeline A live run:** add character angles + rifle + sidearm refs to `jobs/op_02` and run it end to end.
 - [x] **Retry on API errors:** backoff for 429 / 503 / SSL blips so a hiccup doesn't kill a run.
 - [ ] **Pipeline B staged passes:** extract backpack -> base character (empty holster) -> loadout pass.
@@ -16,13 +17,13 @@ One item a day. Tick the box when done. Suggested order is the numbering within 
 ## Cost and speed
 - [x] **Cache the plan:** skip the planner when refs and config are unchanged.
 - [ ] **`--n 3` candidates:** generate several in parallel, critic picks the best.
-- [ ] **Daily budget cap:** per-run tokens, images and estimated cost now go to `usage.json`; still need a daily cap that stops runs.
+- [x] **Daily budget cap:** `DAILY_BUDGET_USD` stops runs (exit 5) using estimates logged in `jobs/.spend.jsonl`.
 
 ## Workflow
 - [ ] **Batch mode:** `harness.py jobs/*` with a summary table at the end.
 - [ ] **Run folders:** keep `runs/<timestamp>/` per attempt instead of overwriting `vN.png`.
 - [ ] **Contact sheet:** HTML page with refs, result and critic verdict side by side.
-- [ ] **Presets:** named job configs (e.g. "handgun catalog", "Breakpoint night base").
+- [ ] **Presets:** named job configs (e.g. "handgun catalog", "snowy outpost operator").
 - [ ] **`--tweak` command:** `harness.py jobs/op_01 --tweak "make the light silver"` runs one locked-delta edit on `final.png`.
 
 ## Prompt and critic tuning

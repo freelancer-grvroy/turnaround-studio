@@ -31,7 +31,7 @@ Check the user's initial notes first. Only ask for details that were NOT already
 
 2. **Pipeline-Specific Questions:**
    - **If Pipeline A or B:**
-     - **Style Anchor:** `Ghost Recon Breakpoint`, `COD Modern Warfare`, `Tom Clancy's Splinter Cell`, `Rise of the Tomb Raider`, `The Division`, or custom.
+     - **Style Anchor:** `modern tactical military realism`, `gritty stealth thriller`, `cold-weather special operations realism`, `survival-adventure realism`, `urban tactical realism`, or custom text.
      - **Environment Preset:** `night_mountain_base`, `day_mountain_base`, `snowy_forest_outpost`, or custom.
      - **Primary Weapon Mode:** `weapon_in_hands` (Low-Ready), `rifle_on_back`, or `empty_hands` (Staged Pass 1).
      - **Holster & Sidearm:** Holster thigh (`dominant/right` vs `non-dominant/left`), whether the pistol has a suppressor (and its finish color, e.g., `dark grey`, `black`, `tan`).
@@ -48,7 +48,7 @@ Save the finalized configuration to `<job_folder>/job_config.json` using this sc
 {
   "pipeline": "A",
   "aspect_ratio": "3:2",
-  "style_anchor": "Ghost Recon Breakpoint",
+  "style_anchor": "modern tactical military realism",
   "environment": "night_mountain_base",
   "weapon_mode": "weapon_in_hands",
   "include_front_sling": true,

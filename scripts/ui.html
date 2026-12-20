@@ -86,12 +86,13 @@ function buildModels(cur){const box=$('models');box.replaceChildren();
    label:`${m.provider}: ${m.model}${m.tested?'':' (untested)'}${priceOf(m.model)?' - '+priceOf(m.model):m.model.endsWith(':free')?' - free':''}`})));
   fill(sel,opts);
   const c=(cur||{})[r]||{};if(c.model){const v=(c.provider||'gemini')+'|'+c.model;if(opts.some(o=>o.value==v))sel.value=v;else{cus.value=c.model}}
+  if(r=='critic'){const vo=mk('Critic votes (3 = majority of three)',document.createElement('select'));vo.id='v_critic';fill(vo,[{value:'',label:'Default (1)'},{value:'3',label:'3 (+$0.01 per attempt)'},{value:'5',label:'5'}]);vo.value=String(c.votes||'')}
   if(r!='image'){const th=mk('Thinking cap',document.createElement('select'));th.id='t_'+r;fill(th,['','MINIMAL','LOW','MEDIUM','HIGH'].map(x=>({value:x,label:x||'Default'})));th.value=(c.thinking||'').toUpperCase()}
   sel.onchange=cus.oninput=cost;box.append(d)});cost()}
 function models(){const out={};ROLES.forEach(([r])=>{const v=$('m_'+r).value,cus=$('c_'+r).value.trim(),e={};
  if(cus){e.model=cus;e.provider=v?v.split('|')[0]:(r=='image'?'gemini':(S.config.models?.[r]?.provider||'gemini'));if(cus.includes('/')&&r!='image'&&!v)e.provider='openrouter'}
  else if(v){[e.provider,e.model]=v.split('|')}
- const th=$('t_'+r);if(th&&th.value)e.thinking=th.value;if(Object.keys(e).length)out[r]=e});return out}
+ const th=$('t_'+r);if(th&&th.value)e.thinking=th.value;const vo=$('v_'+r);if(vo&&vo.value)e.votes=+vo.value;if(Object.keys(e).length)out[r]=e});return out}
 function cost(){const m=models(),img=(m.image&&m.image.model)||S.defaults.image,p=S.prices[img];
  $('cost').textContent=p&&p.img?`Image model ${img}: about $${p.img} per attempt, up to ${$('retries').value} attempts per run.`:`Image model ${img}: price not in the table.`;
  const needKey=Object.values(m).some(e=>e.provider=='openrouter');
