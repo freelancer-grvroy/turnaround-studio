@@ -12,6 +12,7 @@ From the reference images, job config and prompt templates, return ONE JSON obje
 1. "reference_spec": the visual truth manifest extracted from the reference images. Include at least:
    character (ethnicity, build, likeness, outfit), firearm architecture (one of: bullpup, conventional AR, AK, SMG, handgun),
    optic/magnifier geometry, suppressor (present? finish color), weapon light finish, bipod type (or "none"),
+   "handguard_accessories" (every part on the handguard, rails and receiver other than optic, light and suppressor: foregrip or hand stop and its type, rail covers, laser, sling or strap, each as seen, or "none"),
    magazine profile and caliber, sidearm details, and "strip_items" (non-subject artifacts that must NOT appear: UI overlays such as play/mute buttons, text, flags,
    plus anything job_config asks to strip. Do NOT strip the subject's own features or the scene background; backgrounds are
    handled by the environment preset). Only state what you can see; write exactly "unknown" for anything not visible.
