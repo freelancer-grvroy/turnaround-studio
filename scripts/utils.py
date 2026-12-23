@@ -284,6 +284,15 @@ def load_ref_images(refs_dir: Path) -> list[tuple[str, types.Part]]:
             for p in files]
 
 
+def load_target_look(job: Path) -> list[tuple[str, types.Part]]:
+    """Optional goal render: <job>/target_look.png|jpg|webp. Sent to generator and critic, not to the planner."""
+    for ext in MIME:
+        p = Path(job) / f"target_look{ext}"
+        if p.is_file():
+            return [("TARGET_LOOK" + ext, types.Part.from_bytes(data=p.read_bytes(), mime_type=MIME[ext]))]
+    return []
+
+
 def load_yaml(path: Path) -> dict:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f)

@@ -121,6 +121,9 @@ def run_vision_critic(client, pipeline: str, reference_spec: dict,
         "Requested job settings (the camera angle/perspective here is binding; a candidate that copies the reference's "
         "own angle instead of the requested one FAILS the camera rule unless perspective is pose_matched):\n"
         f"{json.dumps(job_config or {}, indent=2)}",
+        *(["TARGET_LOOK is the goal render. Compare the candidate with it component by component as well as with the "
+           "references: overall layout and every part must match it, and where it differs from the other references the "
+           "TARGET_LOOK wins."] if any(n.startswith("TARGET_LOOK") for n, _ in ref_images) else []),
         f"reference_spec:\n{json.dumps(reference_spec, indent=2)}",
         f"Rules:\n{json.dumps(rules, indent=2)}",
         *labeled_refs(ref_images), "CANDIDATE image:", image_part(candidate_path)]

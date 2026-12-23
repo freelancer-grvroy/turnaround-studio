@@ -145,6 +145,7 @@ def _run(job: Path, max_retries: int, dry_run: bool, client, replan: bool) -> in
         spec_p.write_text(json.dumps(spec, indent=2), encoding="utf-8")
         prompt_p.write_text(prompt, encoding="utf-8")
         key_p.write_text(key)
+    refs = refs + utils.load_target_look(job)
     unknown = unknown_fields(spec)
     if unknown:
         print(f"warning: references do not show: {', '.join(unknown)} (add refs or the model will invent them)")

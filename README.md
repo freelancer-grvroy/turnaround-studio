@@ -34,6 +34,7 @@ Open `.env` and paste your `GEMINI_API_KEY`.
 ### 3. Run Your First Asset (Interactive CLI Mode)
 1. Create a folder under `jobs/` with a `refs/` subfolder (e.g., `jobs/op_01/refs/`).
 2. Drop your reference images inside `refs/` (character angles, primary rifle, sidearm, backpack).
+   Optional: put a goal render at `jobs/op_01/target_look.png`. The generator and the critic then also see it and must match its overall look and parts. The planner does not, so its flaws do not enter the spec. When one part keeps going wrong, crop that part from the target into `refs/` as well.
 3. Open **Copilot CLI**, **Claude Code**, **Gemini CLI**, or **Antigravity CLI** in the repo root and run:
 ```text
 /turnaround jobs/op_01 "remove US flags, night mountain base, swap to DDM4"

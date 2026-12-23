@@ -37,6 +37,10 @@ with tempfile.TemporaryDirectory() as d:
     Image.new("RGB", (4, 4)).save(job / "refs" / "a.jpg")
     (job / "refs" / "notes.txt").write_text("x")
     assert [n for n, _ in utils.load_ref_images(job / "refs")] == ["a.jpg", "b.png"]
+    assert utils.load_target_look(job) == []                       # optional goal render
+    Image.new("RGB", (4, 4)).save(job / "target_look.png")
+    assert [n for n, _ in utils.load_target_look(job)] == ["TARGET_LOOK.png"]
+    (job / "target_look.png").unlink()
     (job / "job_config.json").write_text(json.dumps({"pipeline": "A"}))
 
     def fake_gen(client, *a):
