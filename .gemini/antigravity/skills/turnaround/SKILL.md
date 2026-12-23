@@ -25,9 +25,9 @@ Check the user's initial notes first. Only ask for details that were NOT already
 
 1. **Pipeline:**
    - `A`: Character Turnaround (Direct 3:2 Front 3/4 + Back 3/4)
-   - `B`: Character Turnaround (Staged: Extract Backpack -> Base Character -> Loadout Pass)
+   - `B`: Character Turnaround (single pass today; the staged extract -> base character -> loadout passes are planned)
    - `C`: Weapon Studio Extraction (White-Grey Sweep, Front-Right or Front-Left 3/4)
-   - `D`: Firearm Catalog Sheet (Sweep + 2 Spare Mags [1 full, 1 empty] + Caliber Rounds + Header)
+   - `D` (beta): Firearm Catalog Sheet (Sweep + 2 Spare Mags [1 full, 1 empty] + Caliber Rounds + Header)
 
 2. **Pipeline-Specific Questions:**
    - **If Pipeline A or B:**

@@ -211,6 +211,7 @@ def main() -> None:
     ap.add_argument("job_folder", type=Path, help="e.g. jobs/op_01 (needs job_config.json and refs/)")
     ap.add_argument("--max-retries", type=int, default=3)
     ap.add_argument("--dry-run", action="store_true", help="plan only: print spec + prompt, no image generation")
+    ap.add_argument("--version", action="version", version=(Path(__file__).resolve().parent.parent / "VERSION").read_text().strip())
     ap.add_argument("--replan", action="store_true", help="ignore the cached plan and call the planner again")
     a = ap.parse_args()
     try:

@@ -387,4 +387,10 @@ assert "held in the hands in BOTH views" in parity and "on the back is a FAIL" i
 import hashlib
 skills = [utils.ROOT / p / "SKILL.md" for p in (".agents/skills/turnaround", ".claude/skills/turnaround", ".gemini/antigravity/skills/turnaround")]
 assert len({hashlib.sha256(p.read_bytes()).hexdigest() for p in skills}) == 1, "SKILL.md copies differ"
+# marketplace package: SKILL.md with frontmatter, no jobs/.env/caches, repo-only files left out
+import package_skill
+_pk = package_skill.collect()
+assert _pk["SKILL.md"].decode().startswith("---\nname: turnaround-studio\n")
+assert not [n for n in _pk if n.startswith(("jobs/", ".venv/")) or n in (".env", "scripts/test_harness_offline.py")]
+assert ".env.example" in _pk and "scripts/harness.py" in _pk
 print("offline tests OK")

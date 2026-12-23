@@ -69,7 +69,7 @@ const T=new URLSearchParams(location.search).get('t');
 const $=id=>document.getElementById(id);
 const api=(p,b)=>fetch(p+(p.includes('?')?'&':'?')+'t='+T,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
 const split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
-const PIPES={A:'A Character turnaround',B:'B Character, staged',C:'C Weapon studio',D:'D Catalog sheet'};
+const PIPES={A:'A Character turnaround',B:'B Character, single pass (staged passes planned)',C:'C Weapon studio',D:'D Catalog sheet (beta)'};
 const ROLES=[['planner','Planner (reads refs, writes the prompt)'],['image','Image (draws the render)'],['critic','Critic (checks the render)']];
 let S;
 function fill(sel,items){sel.replaceChildren();items.forEach(i=>{const o=document.createElement('option');o.value=i.value??i;o.textContent=i.label??i;sel.append(o)})}
