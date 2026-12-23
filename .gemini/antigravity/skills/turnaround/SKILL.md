@@ -53,6 +53,7 @@ Save the finalized configuration to `<job_folder>/job_config.json` using this sc
   "weapon_mode": "weapon_in_hands",
   "include_front_sling": true,
   "holster_side": "dominant right",
+  "holster_position": "thigh",
   "sidearm_suppressor": {
     "enabled": true,
     "color": "dark grey"

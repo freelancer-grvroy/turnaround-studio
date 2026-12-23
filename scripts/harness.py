@@ -39,6 +39,8 @@ def validate_config(cfg: dict) -> list[str]:
         errs.append(f'aspect_ratio {cfg["aspect_ratio"]!r} not one of {sorted(RATIOS)}')
     if p in ("A", "B") and cfg.get("weapon_mode") and cfg["weapon_mode"] not in WEAPON_MODES:
         errs.append(f'weapon_mode must be one of {sorted(WEAPON_MODES)}')
+    if cfg.get("holster_position") not in (None, "thigh", "hip"):
+        errs.append('holster_position must be "thigh" or "hip"')
     if p in ("C", "D"):
         ws = cfg.get("weapon_studio") or {}
         if ws.get("perspective") and ws["perspective"] not in PERSPECTIVES:

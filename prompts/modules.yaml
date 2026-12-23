@@ -39,6 +39,8 @@ character:
     HOLSTERED SIDEARM ({sidearm_ref}): Reproduce the pistol from {sidearm_ref} exactly
     (along with all its attachments). It sits fully inside a drop-leg tactical thigh
     holster on the {holster_side} thigh, with two leg straps and a belt attachment.
+    If job_config.holster_position is "hip", use instead a belt-mounted tactical hip holster on the
+    {holster_side} hip at belt height, with no leg straps and nothing strapped to the thigh.
     The holster is visible in both views. {suppressor_note}
 
   staged_empty_holster: >-

@@ -222,6 +222,8 @@ utils.set_models({"critic": {"votes": 3}}); assert critic.critic_votes() == 3; u
 assert harness.validate_config({"pipeline": "A", "models": {"critic": {"votes": 2}}})
 assert harness.validate_config({"pipeline": "A", "models": {"planner": {"votes": 3}}})
 assert harness.validate_config({"pipeline": "A", "models": {"critic": {"votes": 3}}}) == []
+assert harness.validate_config({"pipeline": "A", "holster_position": "knee"})
+assert harness.validate_config({"pipeline": "A", "holster_position": "hip"}) == []
 
 # describe-then-judge: the model must be asked for `observation` before `status`; votes keep the observation
 props = list(critic.RuleResult.model_json_schema()["properties"])
