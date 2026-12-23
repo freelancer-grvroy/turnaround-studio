@@ -5,7 +5,7 @@ description: Concept-art studio for characters and firearms on the Google Gemini
 
 # Turnaround Studio (v{VERSION})
 
-Needs: Python 3.10+, a Google Gemini API key (paid usage, about $0.15 to $0.50 per finished render), and your own reference images. MIT licence.
+Needs: Python 3.11+, a Google Gemini API key (paid usage, about $0.15 to $0.50 per finished render), and your own reference images. MIT licence.
 
 ## Setup (once)
 1. Run every command from this skill's folder.

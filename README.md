@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo_512.png" alt="Turnaround Studio logo" width="128"></p>
+
 # Turnaround Studio
 
 Automated concept art turnaround and firearm studio harness built on **Harness Engineering** and **Loop Engineering** (`Plan -> Act -> Critique -> Refine`).
@@ -7,6 +9,10 @@ Supports 4 production pipelines:
 - **Pipeline B (Character Staged):** planned: asset extraction -> base character (empty holster) -> loadout & parity pass. Today it runs as one pass.
 - **Pipeline C (Weapon Studio):** Isolated 3/4 Front-Right or Front-Left firearm renders on a seamless white-grey sweep.
 - **Pipeline D (Firearm Catalog, beta; its critic rules are not validated yet):** Standardized studio weapon sheets with 2 spare magazines (1 full, 1 empty), loose caliber rounds, and `[Weapon Name] Platform` header.
+
+**Sample output** (Pipeline A, front and back 3/4 view): `final.png` from a harness run on reference photos, passed by the critic on the first attempt. More in [`assets/samples/`](assets/samples/).
+
+![Sample output: night-mission character turnaround, front and back view](assets/samples/sample_character_night.png)
 
 ## Prerequisites
 - **Python 3.11+**
